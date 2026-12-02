@@ -1,5 +1,6 @@
 // Display-only formatting. Amounts stay integer strings in 7-decimal units everywhere else.
 import type { Locale } from './i18n';
+import platformRegions from './i18n/platform-regions.json';
 
 const INTL_TAGS: Record<Locale, string> = {
   en: 'en-US',
@@ -35,7 +36,11 @@ export function formatAmount(v: string, locale: Locale = 'en'): string {
 }
 
 // Region display names follow the active locale; falls back to the raw code.
+// Portuguese uses the approved platform-region list (not Intl.DisplayNames).
 export function regionName(code: string, locale: Locale): string {
+  if (locale === 'pt' && Object.prototype.hasOwnProperty.call(platformRegions, code)) {
+    return platformRegions[code as keyof typeof platformRegions];
+  }
   try {
     return new Intl.DisplayNames([INTL_TAGS[locale]], { type: 'region' }).of(code) ?? code;
   } catch {
