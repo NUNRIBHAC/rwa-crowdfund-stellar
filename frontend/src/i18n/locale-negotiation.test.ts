@@ -34,7 +34,7 @@ describe('approved v4 locale precedence', () => {
     for (const c of [null, undefined, 'XX', 'T1', '__proto__', 'pt', '']) expect(preferredLocale('invalid', ['*'], c)).toBe('en');
   });
   it('all249 approved ISO defaults are usable with no extras', () => {
-    expect(Object.keys(countries)).toHaveLength(250);
+    expect(Object.keys(countries)).toHaveLength(249);
     for (const [country, locale] of Object.entries(countries)) expect(countryLocale(country)).toBe(locale);
   });
 });
