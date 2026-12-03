@@ -8,6 +8,7 @@ test('portal locks patched worker/serializer versions without hiding advisories'
   const lock = JSON.parse(readFileSync(new URL('package-lock.json', root), 'utf8'));
   assert.equal(pkg.overrides.tinypool, '2.2.0');
   assert.equal(pkg.overrides['serialize-javascript'], '7.1.4');
+  assert.equal(pkg.overrides['websocket-driver'], '0.8.3');
   for (const [name, version] of Object.entries(pkg.overrides)) {
     const matches = Object.entries(lock.packages).filter(([key]) => key.endsWith('/' + name));
     assert.ok(matches.length > 0, name);

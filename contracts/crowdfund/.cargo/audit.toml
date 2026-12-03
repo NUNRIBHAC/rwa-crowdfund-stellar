@@ -6,4 +6,20 @@
 # (>=0.7.6) requires soroban-env-host on elliptic-curve 0.14, i.e. an SDK
 # upgrade, which also changes the pinned Wasm fixture - tracked separately.
 # Re-check on the next SDK bump.
-ignore = ["RUSTSEC-2026-0387"]
+#
+# RUSTSEC-2026-0620 (curve25519-dalek AVX-512 backend, x86_64 only; patched in
+# >=5.1.0). Two copies are in Cargo.lock:
+#  - 4.1.3, via ed25519-dalek 2.2.0 (required by soroban-sdk/soroban-env-host
+#    29.x as ^2; every ed25519-dalek 2.x needs curve25519-dalek ^4). Cannot be
+#    updated without a Soroban release moving to ed25519-dalek 3. Its AVX-512
+#    backend needs nightly Rust plus a CPU with avx512ifma/vl; this repo builds
+#    on stable 1.99.1 with no RUSTFLAGS/target-cpu.
+#  - 5.0.0, direct dependency of soroban-env-host 29.0.1 (">=4.1.3"). It has a
+#    stable build path but needs explicit cfg/flags that do not exist in this
+#    repo or CI. Cargo cannot move it to 5.1.0 while 4.1.3 is also required.
+# Neither copy is in the deployed contract Wasm graph (host-side only).
+# PENDING VERIFICATION: the real CI/runner flags and CPU features have not been
+# checked. Upstream: https://github.com/stellar/rs-soroban-env/issues/1776
+# Remove this exception when Soroban adopts ed25519-dalek 3 / curve25519-dalek
+# >=5.1.0 (needs Nuno's OK per PR).
+ignore = ["RUSTSEC-2026-0387", "RUSTSEC-2026-0620"]
