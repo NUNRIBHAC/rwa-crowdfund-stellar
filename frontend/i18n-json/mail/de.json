@@ -8,5 +8,7 @@
   "resetRequested": "Für das Konto {email} wurde eine Passwort-Zurücksetzung angefordert. Verwenden Sie dieses Einmal-Token (1 Stunde gültig):",
   "resetIgnore": "Falls Sie dies nicht angefordert haben, ignorieren Sie diese Nachricht - das aktuelle Passwort bleibt gültig.",
   "resetSignout": "Durch das Zurücksetzen des Passworts werden alle bestehenden Sitzungen abgemeldet; die Zwei-Faktor-Authentifizierung gilt, sofern aktiviert, weiterhin bei der nächsten Anmeldung.",
-  "demoLine": "Dies ist eine Demo-Bereitstellung im Stellar-Testnet. Es sind keine echten Gelder involviert."
+  "demoLine": "Dies ist eine Demo-Bereitstellung im Stellar-Testnet. Es sind keine echten Gelder involviert.",
+  "foundingVerifySubject": "Blockallisto-Interessenliste: Bestätigen Sie Ihre E-Mail-Adresse",
+  "foundingVerifyBody": "Geben Sie diesen einmaligen Code innerhalb von 15 Minuten ein. Damit bestätigen Sie nur Ihr Interesse. Es entstehen keine Zahlung, keine Investition, keine Ansprüche und keine Rendite. Wenn Sie den Code nicht angefordert haben, ignorieren Sie diese Nachricht."
 }

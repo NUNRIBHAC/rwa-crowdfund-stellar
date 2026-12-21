@@ -9,8 +9,9 @@ info:
     requirements are source-verified; request/response schemas are intentionally
     generic until each handler's zod validation is transcribed. Path coverage synchronized to main @6b0afcb on 2026-11-06 (26 operations added). The
     /api/infrastructure/* group is a TEST-ONLY service bound to 127.0.0.1
-    (INFRA_PORT, default 4100) - never exposed publicly. Admin routes fail
-    closed (503) when ADMIN_SECRET is not configured.
+    (INFRA_PORT, default 4100) - never exposed publicly. Legacy shared-key admin routes fail
+    closed (503) when ADMIN_SECRET is not configured. Founding campaign admin
+    endpoints instead require an individual session and role, and are off by default.
 servers:
   - url: https://demo.92-5-187-71.sslip.io
     description: Demo (public testnet app)
@@ -34,6 +35,7 @@ tags:
   - name: Notifications
   - name: Operator
   - name: Infrastructure (test-only)
+  - name: Founding campaign
 components:
   securitySchemes:
     sessionAuth:
@@ -52,6 +54,1050 @@ components:
       bearerFormat: opaque
       description: 'Per-principal infrastructure credential (roles: compliance, valuation, governor, operator, auditor); test-only service.'
 paths:
+  /api/founding-campaign/interest:
+    post:
+      operationId: registerFoundingInterest
+      tags:
+        - Founding campaign
+      summary: Register no-payment interest with explicit consent
+      description: Feature off by default. Named recognition requires a displayName; anonymous recognition forbids it. No funds or
+        account are created.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - recognition
+                - locale
+                - consent
+                - consentVersion
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                displayName: { type: string, maxLength: 120 }
+                recognition: { type: string, enum: [anonymous, named] }
+                locale: { type: string, enum: [en, pt, es, fr, de, ja, ko, zh-CN, zh-TW, ar, hi] }
+                consent:
+                  type: boolean
+                  enum:
+                    - true
+                consentVersion: { type: string, maxLength: 80 }
+      responses:
+        '202':
+          description: Generic accepted response; not proof of email delivery.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                additionalProperties: false
+                properties:
+                  status: { type: string, enum: [verification-requested] }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input, disposable_email] }
+        '415':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [json_required] }
+        '429':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [rate_limited] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable, email_unavailable] }
+        '409':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [consent_version_changed] }
+  /api/founding-campaign/interest/verify:
+    post:
+      operationId: verifyFoundingInterest
+      tags:
+        - Founding campaign
+      summary: Verify the single-use email code
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - code
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Returns a signed withdrawal token once. Store it securely; never place it in a URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - withdrawalToken
+                additionalProperties: false
+                properties:
+                  status: { type: string, enum: [verified] }
+                  withdrawalToken: { type: string, maxLength: 180 }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input, invalid_or_expired_code] }
+        '415':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [json_required] }
+        '429':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [rate_limited] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable] }
+  /api/founding-campaign/interest/withdraw:
+    post:
+      operationId: withdrawFoundingInterest
+      tags:
+        - Founding campaign
+      summary: Withdraw only the interest authorized by the signed token
+      description: Idempotent for a valid token; clears email, display name and locale. No account, payment or refund is involved.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              additionalProperties: false
+              properties:
+                token: { type: string, maxLength: 180 }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                additionalProperties: false
+                properties:
+                  status: { type: string, enum: [withdrawn] }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input, invalid_or_expired_token] }
+        '415':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [json_required] }
+        '429':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [rate_limited] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable] }
+  /api/founding-campaign/support-status:
+    get:
+      operationId: getFoundingSupportStatus
+      tags:
+        - Founding campaign
+      summary: Return a verified, unwithdrawn, unexpired count or unavailable
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required:
+                      - status
+                    additionalProperties: false
+                    properties:
+                      status: { type: string, enum: [unavailable] }
+                  - type: object
+                    required:
+                      - status
+                      - verifiedCount
+                    additionalProperties: false
+                    properties:
+                      status: { type: string, enum: [available] }
+                      verifiedCount: { type: integer, minimum: 0 }
+        '429':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [rate_limited] }
+        '503':
+          description: Status could not be read; never zero by default.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                additionalProperties: false
+                properties:
+                  status: { type: string, enum: [unavailable] }
+  /api/admin/founding-interests:
+    get:
+      operationId: listFoundingInterests
+      tags:
+        - Founding campaign
+      summary: List filtered verified and withdrawn interests
+      security:
+        - sessionAuth: []
+      x-required-roles:
+        - admin
+        - operator
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [verified, withdrawn] }
+        - name: locale
+          in: query
+          required: false
+          schema: { type: string, enum: [en, pt, es, fr, de, ja, ko, zh-CN, zh-TW, ar, hi] }
+        - name: recognition
+          in: query
+          required: false
+          schema: { type: string, enum: [anonymous, named] }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+        - name: before
+          in: query
+          required: false
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - interests
+                  - nextBefore
+                additionalProperties: false
+                properties:
+                  interests:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - createdAt
+                        - email
+                        - displayName
+                        - recognition
+                        - locale
+                        - consentVersion
+                        - verifiedAt
+                        - withdrawnAt
+                      additionalProperties: false
+                      properties:
+                        id: { type: string, format: uuid }
+                        createdAt: { type: string, format: date-time }
+                        email: { type: string, format: email, maxLength: 254, nullable: true }
+                        displayName: { type: string, nullable: true }
+                        recognition: { type: string, enum: [anonymous, named] }
+                        locale: { type: string, enum: [en, pt, es, fr, de, ja, ko, zh-CN, zh-TW, ar, hi], nullable: true }
+                        consentVersion: { type: string }
+                        verifiedAt: { type: string, format: date-time, nullable: true }
+                        withdrawnAt: { type: string, format: date-time, nullable: true }
+                  nextBefore: { type: string, nullable: true }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input] }
+        '401':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [unauthorized, invalid_session] }
+        '403':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [forbidden] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable] }
+  /api/admin/founding-interests.csv:
+    get:
+      operationId: exportFoundingInterests
+      tags:
+        - Founding campaign
+      summary: Export a filtered CSV and record the action in audit_logs
+      security:
+        - sessionAuth: []
+      x-required-roles:
+        - admin
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [verified, withdrawn] }
+        - name: locale
+          in: query
+          required: false
+          schema: { type: string, enum: [en, pt, es, fr, de, ja, ko, zh-CN, zh-TW, ar, hi] }
+        - name: recognition
+          in: query
+          required: false
+          schema: { type: string, enum: [anonymous, named] }
+      responses:
+        '200':
+          description: CSV attachment, maximum 10,000 entries.
+          content:
+            text/csv:
+              schema: { type: string }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input] }
+        '401':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [unauthorized, invalid_session] }
+        '403':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [forbidden] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable] }
+        '422':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [export_limit_exceeded] }
+  /api/admin/founding-interests/{id}:
+    delete:
+      operationId: eraseFoundingInterest
+      tags:
+        - Founding campaign
+      summary: Delete or anonymize an interest and record the action in audit_logs
+      security:
+        - sessionAuth: []
+      x-required-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: mode
+          in: query
+          required: false
+          schema: { type: string, enum: [delete, anonymize], default: anonymize }
+      responses:
+        '204': { description: Interest deleted or anonymized. }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input] }
+        '401':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [unauthorized, invalid_session] }
+        '403':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [forbidden] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable] }
+        '404':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [interest_not_found] }
+  /api/admin/campaigns:
+    get:
+      operationId: listFoundingCampaigns
+      tags:
+        - Founding campaign
+      summary: List synthetic campaign drafts and published offer versions
+      security:
+        - sessionAuth: []
+      x-required-roles:
+        - admin
+        - compliance_reviewer
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 100 }
+        - name: after
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - campaigns
+                  - nextAfter
+                additionalProperties: false
+                properties:
+                  campaigns:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - label
+                        - versions
+                      additionalProperties: false
+                      properties:
+                        id: { type: string, format: uuid }
+                        label: { type: string }
+                        versions:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                              - id
+                              - version
+                              - status
+                              - publishedAt
+                            additionalProperties: false
+                            properties:
+                              id: { type: string, format: uuid }
+                              version: { type: integer }
+                              status: { type: string, enum: [draft, approved, published] }
+                              publishedAt: { type: string, format: date-time, nullable: true }
+                  nextAfter: { type: string, format: uuid, nullable: true }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input] }
+        '401':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [unauthorized, invalid_session] }
+        '403':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [forbidden] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable] }
+  /api/admin/campaigns/{id}:
+    get:
+      operationId: readFoundingCampaign
+      tags:
+        - Founding campaign
+      summary: Read synthetic offer versions, translations and KIIS metadata
+      security:
+        - sessionAuth: []
+      x-required-roles:
+        - admin
+        - compliance_reviewer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - label
+                  - versions
+                additionalProperties: false
+                properties:
+                  id: { type: string, format: uuid }
+                  label: { type: string }
+                  versions:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                        - id
+                        - version
+                        - status
+                        - instrumentClass
+                        - minTicketEur
+                        - maxTicketEur
+                        - terms
+                        - translations
+                        - authoredBy
+                        - approvedBy
+                        - approvedAt
+                        - publishedAt
+                        - kiis
+                      additionalProperties: false
+                      properties:
+                        id: { type: string, format: uuid }
+                        version: { type: integer }
+                        status: { type: string, enum: [draft, approved, published] }
+                        instrumentClass: { type: string, nullable: true }
+                        minTicketEur: { type: string, nullable: true }
+                        maxTicketEur: { type: string, nullable: true }
+                        terms: { type: object }
+                        translations: { type: object }
+                        authoredBy: { type: string, format: uuid }
+                        approvedBy: { type: string, format: uuid, nullable: true }
+                        approvedAt: { type: string, format: date-time, nullable: true }
+                        publishedAt: { type: string, format: date-time, nullable: true }
+                        kiis:
+                          type: array
+                          items:
+                            type: object
+                            required:
+                              - id
+                              - version
+                              - locale
+                              - title
+                              - sha256
+                              - status
+                              - authoredBy
+                              - approvedBy
+                              - approvedAt
+                              - publishedSnapshot
+                            additionalProperties: false
+                            properties:
+                              id: { type: string, format: uuid }
+                              version: { type: integer }
+                              locale: { type: string, enum: [en, pt, es, fr, de, ja, ko, zh-CN, zh-TW, ar, hi] }
+                              title: { type: string }
+                              sha256: { type: string, pattern: '^[a-f0-9]{64}$' }
+                              status: { type: string, enum: [draft, approved] }
+                              authoredBy: { type: string, format: uuid }
+                              approvedBy: { type: string, format: uuid, nullable: true }
+                              approvedAt: { type: string, format: date-time, nullable: true }
+                              publishedSnapshot: { type: boolean }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input] }
+        '401':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [unauthorized, invalid_session] }
+        '403':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [forbidden] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable] }
+        '404':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [campaign_not_found] }
+  /api/admin/campaigns/{id}/publish:
+    post:
+      operationId: publishFoundingCampaign
+      tags:
+        - Founding campaign
+      summary: Publish the exact approved synthetic offer version
+      description: Requires separate offer approval and latest approved KIIS for all 11 locales; snapshots exact document IDs. No
+        payments or public dissemination.
+      security:
+        - sessionAuth: []
+      x-required-roles:
+        - admin
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - offerVersionId
+              additionalProperties: false
+              properties:
+                offerVersionId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - status
+                  - publishedAt
+                additionalProperties: false
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [published] }
+                  publishedAt: { type: string, format: date-time }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input] }
+        '401':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [unauthorized, invalid_session] }
+        '403':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [forbidden] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable] }
+        '404':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [campaign_not_found, offer_version_not_found] }
+        '409':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [offer_approval_required, offer_translations_required, newer_offer_published, kiis_approval_required] }
+        '415':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [json_required] }
+  /api/admin/kiis/{id}/approve:
+    post:
+      operationId: approveFoundingKiis
+      tags:
+        - Founding campaign
+      summary: Approve a specific synthetic KIIS version as a reviewer other than the author
+      security:
+        - sessionAuth: []
+      x-required-roles:
+        - compliance_reviewer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - id
+                  - status
+                  - approvedAt
+                additionalProperties: false
+                properties:
+                  id: { type: string, format: uuid }
+                  status: { type: string, enum: [approved] }
+                  approvedAt: { type: string, format: date-time }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input] }
+        '401':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [unauthorized, invalid_session] }
+        '403':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [forbidden, kiis_self_approval_forbidden] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable] }
+        '404':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [kiis_not_found] }
+        '409':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [kiis_already_approved, offer_already_published] }
+
   /health:
     get:
       tags: ['System']

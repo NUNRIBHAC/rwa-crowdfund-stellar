@@ -8,5 +8,7 @@
   "resetRequested": "Se solicitó un restablecimiento de contraseña para la cuenta {email}. Usa este token de restablecimiento de un solo uso (válido durante 1 hora):",
   "resetIgnore": "Si no lo solicitaste tú, ignora este mensaje: la contraseña actual sigue siendo válida.",
   "resetSignout": "Al restablecer la contraseña se cierran todas las sesiones existentes; la autenticación de dos factores, cuando está activada, se seguirá aplicando en el próximo inicio de sesión.",
-  "demoLine": "Esto es un despliegue de demostración en la testnet de Stellar. No hay fondos reales involucrados."
+  "demoLine": "Esto es un despliegue de demostración en la testnet de Stellar. No hay fondos reales involucrados.",
+  "foundingVerifySubject": "Lista de interés de Blockallisto: verifica tu correo",
+  "foundingVerifyBody": "Introduce este código de un solo uso en 15 minutos. Esto solo confirma el interés. No hay pago, inversión, derechos ni rentabilidad. Si no lo solicitaste, ignora este mensaje."
 }

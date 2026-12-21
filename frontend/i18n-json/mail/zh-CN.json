@@ -8,5 +8,7 @@
   "resetRequested": "有人请求重置账户 {email} 的密码。请使用此一次性重置令牌（1小时内有效）:",
   "resetIgnore": "如果这不是您的操作，请忽略此邮件 - 当前密码仍然有效。",
   "resetSignout": "重置密码将退出所有现有会话；如果启用了双重身份验证，下次登录时仍需验证。",
-  "demoLine": "这是 Stellar 测试网上的演示部署。不涉及任何真实资金。"
+  "demoLine": "这是 Stellar 测试网上的演示部署。不涉及任何真实资金。",
+  "foundingVerifySubject": "Blockallisto 意向登记：验证电子邮件",
+  "foundingVerifyBody": "请在 15 分钟内输入此一次性验证码。这仅确认意向，不涉及付款、投资、任何权利或回报。如果您未提出请求，请忽略此邮件。"
 }
