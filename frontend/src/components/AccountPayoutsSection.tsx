@@ -4,13 +4,13 @@
 // state says so plainly.
 import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
-import { formatAmount } from '../format';
+import { formatDecimalAmount } from '../format';
 
 type PayoutRow = {
   hash: string;
   campaign: string;
   action: string;
-  amount: string | null;
+  amount: string | null; // Decimal USDC, not integer units.
   status: string;
   createdAt: string | null;
   updatedAt?: string | null;
@@ -50,17 +50,20 @@ export default function AccountPayoutsSection({ actor }: { actor: string }) {
         </p>
       ) : payouts.length > 0 ? (
         <ul className="activity-list">
-          {payouts.map((a) => (
-            <li key={a.hash}>
-              {m.intent.actionLabels[a.action] ?? a.action}
-              {a.amount ? ` ${formatAmount(a.amount, locale)} USDC` : ''} - <code>{a.campaign}</code>
-              {(a.updatedAt ?? a.createdAt) ? ` - ${new Date((a.updatedAt ?? a.createdAt) as string).toLocaleString(locale)}` : ''} (
-              <a href={`https://stellar.expert/explorer/testnet/tx/${a.hash}`} target="_blank" rel="noreferrer">
-                tx
-              </a>
-              )
-            </li>
-          ))}
+          {payouts.map((a) => {
+            const amount = formatDecimalAmount(a.amount, locale);
+            return (
+              <li key={a.hash}>
+                {m.intent.actionLabels[a.action] ?? a.action}
+                {amount !== null ? ` ${amount} USDC` : ''} - <code>{a.campaign}</code>
+                {(a.updatedAt ?? a.createdAt) ? ` - ${new Date((a.updatedAt ?? a.createdAt) as string).toLocaleString(locale)}` : ''} (
+                <a href={`https://stellar.expert/explorer/testnet/tx/${a.hash}`} target="_blank" rel="noreferrer">
+                  tx
+                </a>
+                )
+              </li>
+            );
+          })}
         </ul>
       ) : (
         <p className="empty-state">{m.account.payoutsEmpty}</p>

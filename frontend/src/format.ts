@@ -1,4 +1,4 @@
-// Display-only formatting. Amounts stay integer strings in 7-decimal units everywhere else.
+// Display-only formatting for integer units and decimal API amounts.
 import type { Locale } from './i18n';
 
 const INTL_TAGS: Record<Locale, string> = {
@@ -32,6 +32,14 @@ export function formatAmount(v: string, locale: Locale = 'en'): string {
     .replace(/0+$/, '');
   const grouped = new Intl.NumberFormat(INTL_TAGS[locale]).format(whole);
   return frac ? `${grouped}${decimalSeparator(locale)}${frac}` : grouped;
+}
+
+/** Format a decimal token amount from an API, without passing through a float. */
+export function formatDecimalAmount(value: unknown, locale: Locale = 'en'): string | null {
+  if (typeof value !== 'string' || !/^\d{1,32}(?:\.\d{1,7})?$/.test(value)) return null;
+  const [whole, fraction = ''] = value.split('.');
+  const units = BigInt(whole + fraction.padEnd(7, '0'));
+  return formatAmount(units.toString(), locale);
 }
 
 // Region display names follow the active locale; falls back to the raw code.
