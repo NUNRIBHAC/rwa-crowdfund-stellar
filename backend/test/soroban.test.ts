@@ -378,6 +378,38 @@ test('HTTP build/submit/status roundtrip invokes only registered Soroban flow', 
   }
 });
 
+test('HTTP status preserves a confirmed result when contributor lookup and pending storage fail', async (t) => {
+  reset();
+  const built = await buildSoroban('s1', { actor: actor.publicKey(), action: 'contribute', amount: '1' });
+  await submitSoroban('s1', { actor: actor.publicKey(), xdr: signed(built) });
+  txStatus = 'SUCCESS';
+  const originalGetTransaction = client.getTransaction;
+  let calls = 0;
+  t.mock.method(client, 'getTransaction', async (hash: string) => {
+    if (++calls > 1) throw new Error('synthetic contributor lookup outage');
+    return originalGetTransaction(hash);
+  });
+  const pendingPath = path.join(tmp, 'pending-test-unreadable.json');
+  fs.writeFileSync(pendingPath, '{}');
+  process.env.PENDING_CONTRIBUTORS_PATH = pendingPath;
+  t.after(() => {
+    delete process.env.PENDING_CONTRIBUTORS_PATH;
+    fs.rmSync(pendingPath, { force: true });
+  });
+  const { app } = await import('../src/server.js');
+  const srv = app.listen(0);
+  t.after(() => srv.close());
+  await new Promise((resolve) => srv.once('listening', resolve));
+  const response = await fetch(`http://127.0.0.1:${(srv.address() as any).port}/api/soroban/transactions/${built.hash}`);
+  assert.equal(response.status, 200);
+  const result: any = await response.json();
+  assert.equal(result.hash, built.hash);
+  assert.equal(result.status, 'SUCCESS');
+  assert.equal(result.confirmed, true);
+  assert.equal(calls, 2);
+  assert.equal(fs.readFileSync(pendingPath, 'utf8'), '{}');
+});
+
 test('journal-loss recovery re-registers exact signed intent, blocks replacement until resolved', async () => {
   reset();
   const b = await buildSoroban('s1', { actor: actor.publicKey(), action: 'contribute', amount: '1' });
