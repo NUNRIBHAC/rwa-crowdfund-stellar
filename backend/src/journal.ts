@@ -642,7 +642,18 @@ export class PostgresJournal implements Journal {
              signed_xdr = CASE WHEN EXCLUDED.status IN ('SUCCESS','FAILED') THEN NULL
                ELSE COALESCE(soroban_intents.signed_xdr, EXCLUDED.signed_xdr) END,
              status = CASE WHEN soroban_intents.status IN ('SUCCESS','FAILED') THEN soroban_intents.status ELSE EXCLUDED.status END,
-             updated_at = now()`,
+             updated_at = now()
+           -- A save includes the whole journal. Skip unchanged rows so their
+           -- timestamp reflects the last actual change, not the last save.
+           WHERE ROW(soroban_intents.campaign, soroban_intents.actor, soroban_intents.action, soroban_intents.amount,
+                     soroban_intents.xdr, soroban_intents.contract_id, soroban_intents.confirmed_amount,
+                     soroban_intents.signed_xdr, soroban_intents.status)
+             IS DISTINCT FROM
+                 ROW(EXCLUDED.campaign, EXCLUDED.actor, EXCLUDED.action, EXCLUDED.amount, EXCLUDED.xdr,
+                     COALESCE(EXCLUDED.contract_id, soroban_intents.contract_id),
+                     COALESCE(soroban_intents.confirmed_amount, EXCLUDED.confirmed_amount),
+                     CASE WHEN EXCLUDED.status IN ('SUCCESS','FAILED') THEN NULL ELSE COALESCE(soroban_intents.signed_xdr, EXCLUDED.signed_xdr) END,
+                     CASE WHEN soroban_intents.status IN ('SUCCESS','FAILED') THEN soroban_intents.status ELSE EXCLUDED.status END)`,
           [i.hash, i.campaign, i.actor, i.action, i.amount ?? null, i.xdr, i.signedXdr ?? null, i.status, i.contractId ?? null, i.confirmedAmount ?? null],
         );
       }
