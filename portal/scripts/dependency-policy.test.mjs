@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { URL } from 'node:url';
 const root = new URL('../', import.meta.url);
-test('portal locks patched worker/serializer versions without hiding advisories', () => {
+test('portal locks patched dependencies without hiding advisories', () => {
   const pkg = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
   const lock = JSON.parse(readFileSync(new URL('package-lock.json', root), 'utf8'));
   assert.equal(pkg.overrides.tinypool, '2.2.0');
@@ -42,4 +42,13 @@ test('patched serializer and worker retain the portal call shapes', async () => 
     await pool?.destroy();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('patched parser and adapters preserve portal search text and links', async () => {
+  const { load } = await import('cheerio');
+  const html = '<main><section><h2 id="anchor">Funding &amp; reporting</h2><a href="/docs/guide">Read the guide</a></section></main>';
+  const $ = load(html);
+  assert.equal($('main h2').text(), 'Funding & reporting');
+  assert.equal($('main h2').attr('id'), 'anchor');
+  assert.equal($('main a').attr('href'), '/docs/guide');
 });
