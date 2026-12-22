@@ -106,9 +106,10 @@ Admin (`x-admin-key`, the existing demo-grade gate):
   Set `TRUST_PROXY=1` behind the hosting proxy for client-IP limiting.
 - Clients must render comment/ticket bodies as plain text (no HTML).
 - Retention: tickets and applications hard-delete after
-  `COMMUNITY_RETENTION_DAYS` (default 90); hidden comments after 30 days;
-  expired challenges and sessions are pruned. Pruning runs on boot and
-  hourly.
+  `COMMUNITY_RETENTION_DAYS` (default 90 when unset). Set it to a positive
+  integer or omit it; a blank or invalid override blocks community service
+  initialization before any pruning. Hidden comments are pruned after 30 days,
+  and expired challenges and sessions are pruned. Pruning runs on boot and hourly.
 
 ## Configuration
 
