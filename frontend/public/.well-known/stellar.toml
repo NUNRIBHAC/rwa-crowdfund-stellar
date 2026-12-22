@@ -1,6 +1,6 @@
 # Blockallisto - SEP-1 anchor metadata for the Stellar testnet prototype.
-# Demo deployment: https://blockallisto-demo.onrender.com (example production
-# domain: blockallisto.com). This is a prototype: no live offers, no real funds.
+# Public testnet demo: https://demo.92-5-187-71.sslip.io
+# This is a prototype: no live offers, no real funds.
 NETWORK_PASSPHRASE = "Test SDF Network ; September 2015"
 HORIZON_URL = "https://horizon-testnet.stellar.org"
 SOROBAN_RPC_URL = "https://soroban-testnet.stellar.org"
@@ -13,8 +13,8 @@ SOROBAN_RPC_URL = "https://soroban-testnet.stellar.org"
 
 ORG_NAME = "Blockallisto"
 ORG_DBA = "Blockallisto"
-ORG_URL = "https://blockallisto-demo.onrender.com"
-ORG_LOGO = "https://blockallisto-demo.onrender.com/og-image.png"
+ORG_URL = "https://demo.92-5-187-71.sslip.io"
+ORG_LOGO = "https://blockallisto-media.nunrib-df6.workers.dev/social/og-image.png"
 ORG_DESCRIPTION = "Testnet prototype for all-or-nothing crowdfunding of tokenized real-world assets on Stellar. Educational demo only: no authorised crowdfunding service, no live offers, no real funds."
 
 # Third-party supported currency, not issued by Blockallisto: the demo accepts

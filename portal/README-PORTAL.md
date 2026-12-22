@@ -32,8 +32,7 @@ npm run build:internal  # outputs build-internal/
 - **Public portal**: Oracle VM, served at
   `https://pubdocs.92-5-187-71.sslip.io` by the `public-docs` nginx container.
   Build with `cd portal && npm ci && npm run build:public`; publish the
-  `portal/build-public/` output. The old Render address
-  `blockallisto-docs.onrender.com` is suspended, not the active host.
+  `portal/build-public/` output.
 - **Private portal**: Oracle VM, served at
   `https://docs.92-5-187-71.sslip.io` by the `private-docs` nginx container,
   behind server-side basic auth. Build with

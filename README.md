@@ -141,7 +141,6 @@ Snapshot: 13 November 2026.
 - Both environments are hosted on the Oracle VM. Merging to main does not
   automatically deploy either environment. The dated release identifiers above describe deployment, not the
   older architecture-image snapshots.
-  `render.yaml` is reference-only.
 - The dedicated `app-oled` Buildx builder uses BuildKit 0.35.0 and an OCI
   worker with state on OLED. Builds check disk reserves and load an explicit
   image into Docker, which still consumes root storage. Builds do not activate

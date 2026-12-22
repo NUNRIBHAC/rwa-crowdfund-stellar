@@ -12,7 +12,7 @@
 ## Reconciliation
 
 - Admin reconciliation endpoint compares journal state against chain state;
-  requires the `x-admin-key` header (value in Render env vars, not in the
+  requires the `x-admin-key` header (value in deployment env vars, not in the
   repo).
 
 ## Durable event archive (approved direction, 2026-11-02)
