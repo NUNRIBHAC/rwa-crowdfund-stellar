@@ -393,6 +393,40 @@ test('journal-loss recovery re-registers exact signed intent, blocks replacement
   await buildSoroban('s1', { actor: actor.publicKey(), action: 'contribute', amount: '1' }); // allowed once terminal
 });
 
+test('recovery reconciles an existing prepared row from a restored journal', async () => {
+  reset();
+  const built = await buildSoroban('s1', { actor: actor.publicKey(), action: 'withdraw' });
+  const xdr = signed(built);
+  txStatus = 'SUCCESS';
+  txEvents = [withdrawalTransfer(12500000n)];
+  const recovered = await recoverSoroban({ actor: actor.publicKey(), xdr });
+  assert.equal(recovered.status, 'SUCCESS');
+  assert.equal(recovered.recovered, true);
+  assert.equal(await accountPayouts(actor.publicKey()).then((payouts) => payouts[0].amount), '1.25');
+  assert.equal((await statusSoroban(built.hash)).status, 'SUCCESS');
+  assert.equal((await recoverSoroban({ actor: actor.publicKey(), xdr })).recovered, false);
+  const store = JSON.parse(fs.readFileSync(process.env.SOROBAN_INTENTS_PATH!, 'utf8'));
+  assert.equal(store.intents.length, 1);
+  assert.equal(store.intents[0].action, 'withdraw');
+  assert.equal(store.intents[0].signedXdr, undefined);
+  assert.equal(sendCount, 0);
+});
+
+test('an inconclusive recovery of an existing prepared row keeps the exact envelope on hold', async () => {
+  reset();
+  const built = await buildSoroban('s1', { actor: actor.publicKey(), action: 'contribute', amount: '1' });
+  const xdr = signed(built);
+  const recovered = await recoverSoroban({ actor: actor.publicKey(), xdr });
+  assert.equal(recovered.status, 'NOT_FOUND');
+  assert.equal(recovered.held, true);
+  await assert.rejects(buildSoroban('s1', { actor: actor.publicKey(), action: 'contribute', amount: '1' }), /unresolved/);
+  assert.equal((await statusSoroban(built.hash)).held, true);
+  const store = JSON.parse(fs.readFileSync(process.env.SOROBAN_INTENTS_PATH!, 'utf8'));
+  assert.equal(store.intents.length, 1);
+  assert.equal(store.intents[0].signedXdr, xdr);
+  assert.equal(sendCount, 0);
+});
+
 test('recovery never submits and rejects a mismatched RPC hash', async () => {
   reset();
   wrongHash = true;
