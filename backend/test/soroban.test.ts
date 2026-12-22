@@ -572,6 +572,36 @@ test('a failed coalesced submission releases its slot without changing the signe
   assert.equal(sends[0], sends[1]);
 });
 
+for (const sendOutcome of ['pending', 'error']) {
+  test(`a late ${sendOutcome} send outcome cannot replace a confirmed journal status`, async (t) => {
+    reset();
+    const built = await buildSoroban('s1', { actor: actor.publicKey(), action: 'contribute', amount: '1' });
+    const started = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    t.mock.method(client, 'sendTransaction', async () => {
+      started.resolve();
+      await finish.promise;
+      if (sendOutcome === 'error') throw new Error('synthetic late transport failure');
+      return { hash: built.hash, status: 'PENDING' };
+    });
+    const sent = submitSoroban('s1', { actor: actor.publicKey(), xdr: signed(built) });
+    // Capture either result while the independently simulated ledger check runs.
+    const observed = sent.then(
+      (result) => ({ result }),
+      (error) => ({ error }),
+    );
+    try {
+      await started.promise;
+      txStatus = 'SUCCESS';
+      assert.equal((await statusSoroban(built.hash)).status, 'SUCCESS');
+    } finally {
+      finish.resolve();
+    }
+    assert.deepEqual(await observed, { result: { hash: built.hash, status: 'SUCCESS', confirmed: true } });
+    assert.equal((await statusSoroban(built.hash)).status, 'SUCCESS');
+  });
+}
+
 function withdrawalTransfer(units: bigint, recipient = actor.publicKey(), emitter = tokenId) {
   return {
     contractId: { value: StrKey.decodeContract(emitter) },
