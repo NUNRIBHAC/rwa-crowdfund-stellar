@@ -3,7 +3,7 @@ import { VISUAL_LOCALES } from './inventory';
 
 // Geometry regression for long localized CTA labels, not linguistic acceptance.
 const modes = [
-  { name: 'live', search: '?fixtures=0', expectedHref: '/campaigns/demo-solar' },
+  { name: 'live', search: '?fixtures=0', expectedHref: '/campaigns/demo-solar?fixtures=0' },
   { name: 'default-preview', search: '', expectedHref: '/campaigns/fixture-alentejo-solar?fixtures=1' },
 ] as const;
 
