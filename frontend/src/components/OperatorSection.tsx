@@ -36,7 +36,7 @@ import type { IssuerApplication, OperatorComment, Ticket } from '../community/ap
 import CorporateActionsPanel from './CorporateActionsPanel';
 import { useCommunityAuth } from '../community/CommunityAuth';
 import { useI18n } from '../i18n';
-import { routeHash } from '../router';
+import { marketRouteHref } from '../sample-mode';
 
 type Props = {
   // Campaign registry subset for the news form selector (id + display name).
@@ -321,7 +321,7 @@ export default function OperatorSection({ campaigns, campaignsLoading = false, c
                   {comments.map((c) => (
                     <tr key={c.id}>
                       <td>
-                        <a href={routeHash({ name: 'campaign', campaignId: c.campaignId })}>{c.campaignId}</a>
+                        <a href={marketRouteHref({ name: 'campaign', campaignId: c.campaignId }, false)}>{c.campaignId}</a>
                       </td>
                       <td>{c.displayName ?? `${c.publicKey.slice(0, 6)}…${c.publicKey.slice(-4)}`}</td>
                       <td>{c.body}</td>

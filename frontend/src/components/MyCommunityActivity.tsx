@@ -8,7 +8,7 @@ import type { IssuerApplication, OwnComment, Ticket } from '../community/api';
 import { useCommunityAuth } from '../community/CommunityAuth';
 import { COMMUNITY_ACTIVITY_CHANGED } from '../community/events';
 import { useI18n } from '../i18n';
-import { routeHash } from '../router';
+import { marketRouteHref } from '../sample-mode';
 import ApplicationDocuments from './ApplicationDocuments';
 
 export default function MyCommunityActivity() {
@@ -114,7 +114,7 @@ function ScopedCommunityActivity() {
           <ul className="portfolio-list">
             {comments.map((c) => (
               <li key={c.id} className="portfolio-row">
-                <a href={routeHash({ name: 'campaign', campaignId: c.campaignId })}>{c.campaignId}</a>
+                <a href={marketRouteHref({ name: 'campaign', campaignId: c.campaignId }, false)}>{c.campaignId}</a>
                 <span className="doc-note">
                   {fmt(c.createdAt)}
                   {c.hidden ? ` - ${m.community.commentHidden}` : ''}

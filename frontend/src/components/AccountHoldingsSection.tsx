@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
 import { formatAmount, tpl } from '../format';
-import { routeHash } from '../router';
+import { marketRouteHref } from '../sample-mode';
 
 type Holding = {
   campaignId: string;
@@ -78,7 +78,7 @@ export default function AccountHoldingsSection({ actor }: { actor: string }) {
           <ul className="activity-list">
             {state.holdings.map((h) => (
               <li key={h.campaignId}>
-                <a href={routeHash({ name: 'campaign', campaignId: h.campaignId })}>{h.campaignId}</a> -{' '}
+                <a href={marketRouteHref({ name: 'campaign', campaignId: h.campaignId }, false)}>{h.campaignId}</a> -{' '}
                 <strong>{h.position === 'UNKNOWN' ? a.holdingsUnknown : formatAmount(decimalUnits(h.position), locale)}</strong> (
                 {sourceLabel(h.positionSource)})
                 {h.basisPoints !== null && ` - ${(h.basisPoints / 100).toLocaleString(locale, { maximumFractionDigits: 2 })}% ${a.holdingsShareLabel}`}

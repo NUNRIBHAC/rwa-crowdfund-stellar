@@ -6,7 +6,7 @@ import { api } from './api';
 import { contributionError, formatAmount, tpl } from './format';
 import type { ContributionError } from './format';
 import { FIXTURE_CAMPAIGNS } from './fixtures';
-import { fixturePreference, sampleModeFor } from './sample-mode';
+import { sampleModeFor, setFixturePreference, useFixturePreference } from './sample-mode';
 import type { Market } from './market';
 import { useRoute } from './router';
 import Header from './components/Header';
@@ -108,8 +108,7 @@ export default function App() {
   const [amountErrorCodes, setAmountErrorCodes] = useState<Record<string, ContributionError | ''>>({});
   const [prepareErrorCodes, setPrepareErrorCodes] = useState<Record<string, string>>({});
   const [networkLoaded, setNetworkLoaded] = useState(false);
-  const [fixtureOverride, setFixtureMode] = useState(() => fixturePreference(window.location.search));
-  const fixtureMode = sampleModeFor(route, fixtureOverride);
+  const fixtureMode = sampleModeFor(route, useFixturePreference());
   const loaded = fixtureMode || networkLoaded;
   const [intent, setIntent] = useState<Intent | null>(() => {
     try {
@@ -166,7 +165,7 @@ export default function App() {
     const r = await requestAccess();
     if (r.error || !r.address) throw new Error(r.error?.message ?? m.errors.walletAccessFailed);
     setActor(r.address);
-    setFixtureMode(false);
+    if (fixtureMode) setFixturePreference(false);
     await refresh(r.address);
   }
 
@@ -219,7 +218,6 @@ export default function App() {
       return;
     }
     retain({ ...result, campaign: c.id, actor, status: 'BUILT' });
-    setFixtureMode(false);
   }
 
   async function submit() {
@@ -248,10 +246,10 @@ export default function App() {
 
   function toggleFixtures() {
     if (fixtureMode) {
-      setFixtureMode(false);
+      setFixturePreference(false);
       run(() => refresh());
     } else {
-      setFixtureMode(true);
+      setFixturePreference(true);
     }
   }
 

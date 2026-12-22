@@ -78,7 +78,7 @@ test('closed submission has no upload and linked campaign is an ordinary detail 
     </I18nProvider>,
   );
   expect(document.querySelector('input[type=file]')).toBeNull();
-  expect(screen.getByRole('link', { name: 'registered-demo' }).getAttribute('href')).toBe('/campaigns/registered-demo');
+  expect(screen.getByRole('link', { name: 'registered-demo' }).getAttribute('href')).toBe('/campaigns/registered-demo?fixtures=0');
 });
 
 test('owner uploads only selected bounded synthetic UTF-8 text', async () => {

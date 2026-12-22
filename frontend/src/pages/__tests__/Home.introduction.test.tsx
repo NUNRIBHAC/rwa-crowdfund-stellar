@@ -32,7 +32,7 @@ test('home introduces funding, preserves the slogan and sends contribution actio
   ).toBeTruthy();
   expect(container.querySelector('.card input')).toBeNull();
   expect(container.querySelector('.card details')).toBeNull();
-  expect(screen.getByRole('link', { name: 'View campaign' }).getAttribute('href')).toBe('/campaigns/fixture-lisbon-riverside');
+  expect(screen.getByRole('link', { name: 'View campaign' }).getAttribute('href')).toBe('/campaigns/fixture-lisbon-riverside?fixtures=0');
   const contract = container.querySelector('.home-contract') as HTMLDetailsElement;
   expect(contract.open).toBe(false);
   fireEvent.click(screen.getByText('How the contract works'));

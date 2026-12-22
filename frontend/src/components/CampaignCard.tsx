@@ -5,7 +5,7 @@ import { fundingState, isValidUnits } from '../funding-math';
 import FundingGrid from './FundingGrid';
 import type { CampaignProfile } from '../data/profiles';
 import { composeInstrumentLabel } from '../data/instruments';
-import { routeHash } from '../router';
+import { marketRouteHref } from '../sample-mode';
 import CampaignPhoto from './CampaignPhoto';
 import { useI18n } from '../i18n';
 import SampleLifecycle from './SampleLifecycle';
@@ -81,7 +81,7 @@ export default function CampaignCard({
           </svg>
           <div>
             <h3 className="card-title">
-              <a href={routeHash({ name: 'campaign', campaignId: c.id }) + (demo ? '?fixtures=1' : '')}>{c.name}</a>
+              <a href={marketRouteHref({ name: 'campaign', campaignId: c.id }, demo === true)}>{c.name}</a>
             </h3>
             {profile && <p className="card-location">{regionName(profile.country, locale)}</p>}
           </div>
@@ -190,7 +190,7 @@ export default function CampaignCard({
       )}
 
       <p className="card-details-link">
-        <a className={discoveryOnly ? 'btn btn-primary' : undefined} href={routeHash({ name: 'campaign', campaignId: c.id }) + (demo ? '?fixtures=1' : '')}>
+        <a className={discoveryOnly ? 'btn btn-primary' : undefined} href={marketRouteHref({ name: 'campaign', campaignId: c.id }, demo === true)}>
           {discoveryOnly ? m.home.viewCampaign : m.card.viewDetails}
         </a>
       </p>

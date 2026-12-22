@@ -40,7 +40,7 @@ describe('AccountNewsSection', () => {
     expect(screen.queryByText('Unrelated campaign news')).toBeNull();
     const links = screen.getAllByRole('link', { name: 'Demo Solar' });
     expect(links.length).toBe(2);
-    expect(links[0].getAttribute('href')).toBe('/campaigns/demo-solar');
+    expect(links[0].getAttribute('href')).toBe('/campaigns/demo-solar?fixtures=0');
     const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(titles).toEqual(['Newer invested news', 'Older invested news']);
   });

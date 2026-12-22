@@ -1,3 +1,4 @@
+import { marketRouteHref } from '../sample-mode';
 import AccountAutomaticRefunds from '../components/AccountAutomaticRefunds';
 import { fetchAccountActivity } from '../community/api';
 import ContributionRecordButton from '../components/ContributionRecordButton';
@@ -232,7 +233,7 @@ export default function Account({ market }: { market: Market }) {
           <ul className="portfolio-list">
             {shown.map((r) => (
               <li key={r.id} className="portfolio-row">
-                <a href={routeHash({ name: 'campaign', campaignId: r.id })}>{r.name}</a>
+                <a href={marketRouteHref({ name: 'campaign', campaignId: r.id }, false)}>{r.name}</a>
                 <span className="portfolio-amount">{formatAmount(r.balance, locale)} USDC</span>
                 <span className={`status-chip status-${r.status}`}>{m.account.tabs[r.status]}</span>
               </li>

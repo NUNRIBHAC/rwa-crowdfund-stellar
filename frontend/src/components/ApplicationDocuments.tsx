@@ -12,7 +12,7 @@ import { uploadOperation, forgetUploadDocument } from '../community/upload-opera
 import { useCommunityAuth } from '../community/CommunityAuth';
 import { notifyCommunityActivityChanged } from '../community/events';
 import { useI18n } from '../i18n';
-import { routeHash } from '../router';
+import { marketRouteHref } from '../sample-mode';
 
 type Props = { application: IssuerApplication; operator?: boolean; campaigns?: { id: string; name: string }[]; onChange?: () => void };
 export default function ApplicationDocuments(props: Props) {
@@ -219,7 +219,7 @@ function ScopedDocuments({ application, operator = false, campaigns = [], onChan
         </div>
       )}
       {application.campaign ? (
-        <a href={routeHash({ name: 'campaign', campaignId: application.campaign.id })}>{application.campaign.id}</a>
+        <a href={marketRouteHref({ name: 'campaign', campaignId: application.campaign.id }, false)}>{application.campaign.id}</a>
       ) : (
         <p>{t.unlinked}</p>
       )}
