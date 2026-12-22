@@ -58,7 +58,9 @@ relying on them later. This document fills the reference in
   free plan (measured engine: PostgreSQL 17.2).
 - The apps use the raw `pg` driver (no Prisma Client / ORM). Pool caps are set
   per store via env (`COMMUNITY_POOL_MAX=2`, `SOROBAN_JOURNAL_POOL_MAX=2`
-  direct, `EVENT_ARCHIVE_POOL_MAX=1` pooled per app); pools open lazily and a
+  direct, `EVENT_ARCHIVE_POOL_MAX=1` pooled per app). The transaction journal
+  requires at least two pool connections (one for the advisory lock and one
+  for queries within it). Pools open lazily and a
   2026-11-06 snapshot showed 1-2 idle connections per app.
 - The Weblate platform's own database (weblate-database-1,
   postgres:18-alpine) is fully local: named volume weblate_postgres-data on
