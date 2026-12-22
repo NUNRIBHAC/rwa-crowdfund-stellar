@@ -3,7 +3,7 @@ import { trackDatabasePool } from './database-runtime.js';
 import fs from 'node:fs';
 import { poolMaxFromEnv } from './db-pool.js';
 import path from 'node:path';
-import { Networks, StrKey, TransactionBuilder } from '@stellar/stellar-sdk';
+import { Networks, StrKey, Transaction, TransactionBuilder } from '@stellar/stellar-sdk';
 import { assertExplicitFileStorePath, assertPooledDatabaseUrlTestSafe, assertTestSafeDatabaseUrl } from './test-storage-guard.js';
 
 // Durable signed-intent journal. The journal is safety state: it records
@@ -99,19 +99,41 @@ export function validateIntentSemantics(i: IntentSummary & { xdr?: string; signe
   for (const ts of [i.createdAt, i.updatedAt]) if (ts != null && Number.isNaN(Date.parse(ts))) return 'timestamp does not parse';
   return null;
 }
-// Retention policy: terminal intents are pruned after JOURNAL_TERMINAL_RETENTION_MS
-// (default 30 days) and unsigned, unbroadcastable build intents after
-// JOURNAL_UNSIGNED_EXPIRY_MS (default 24h; prepared envelopes expire 15 minutes
-// after build). Signed non-terminal intents are NEVER pruned: an ambiguous
-// signed envelope is safety state, resolved by its exact hash, not by age.
-// Rows without timestamps (written before this policy) are always kept.
+// An explicit zero, blank or invalid override must not expire unsigned rows
+// early. Use the same duration for admission and both persistence backends.
+function unsignedIntentExpiryMs(): number {
+  const value = Number(process.env.JOURNAL_UNSIGNED_EXPIRY_MS);
+  return Number.isSafeInteger(value) && value > 0 ? value : 24 * 60 * 60 * 1000;
+}
+
+export function unsignedIntentExpired(i: Intent, now = Date.now()): boolean {
+  if (i.status !== 'BUILT' || i.signedXdr) return false;
+  let since = i.createdAt === undefined ? NaN : Date.parse(i.createdAt);
+  if (i.createdAt === undefined) {
+    // Legacy file rows lack a creation time. Only use the expiry of the exact
+    // stored unsigned envelope, then wait the whole retention window after it.
+    // If the old envelope cannot be matched, keep the row for review.
+    try {
+      const tx = TransactionBuilder.fromXDR(i.xdr, Networks.TESTNET);
+      if (!(tx instanceof Transaction) || tx.source !== i.actor || tx.signatures.length !== 0 || Buffer.from(tx.hash()).toString('hex') !== i.hash)
+        return false;
+      const endMs = Number(tx.timeBounds?.maxTime) * 1000;
+      if (!Number.isSafeInteger(endMs) || endMs <= 0) return false;
+      since = endMs;
+    } catch {
+      return false;
+    }
+  }
+  return Number.isFinite(since) && now - since >= unsignedIntentExpiryMs();
+}
+
+// Signed non-terminal intents are never pruned: an ambiguous signed envelope
+// is safety state, resolved by its exact hash rather than its age.
 export function pruneIntents(intents: Intent[], now = Date.now()): Intent[] {
   const terminalRetentionMs = Number(process.env.JOURNAL_TERMINAL_RETENTION_MS ?? 30 * 24 * 3600 * 1000);
-  const unsignedExpiryMs = Number(process.env.JOURNAL_UNSIGNED_EXPIRY_MS ?? 24 * 3600 * 1000);
   return intents.filter((i) => {
     if (TERMINAL_STATUSES.includes(i.status)) return i.updatedAt ? now - Date.parse(i.updatedAt) < terminalRetentionMs : true;
-    if (!i.signedXdr) return i.createdAt ? now - Date.parse(i.createdAt) < unsignedExpiryMs : true;
-    return true;
+    return !unsignedIntentExpired(i, now);
   });
 }
 // A signed envelope is a bearer instrument until confirmed; once the intent is
@@ -663,8 +685,8 @@ export class PostgresJournal implements Journal {
       const pruned = await db.query(
         `DELETE FROM soroban_intents
          WHERE (status IN ('SUCCESS','FAILED') AND updated_at < now() - ($1 * interval '1 millisecond'))
-            OR (signed_xdr IS NULL AND status NOT IN ('SUCCESS','FAILED') AND created_at < now() - ($2 * interval '1 millisecond'))`,
-        [Number(process.env.JOURNAL_TERMINAL_RETENTION_MS ?? 30 * 24 * 3600 * 1000), Number(process.env.JOURNAL_UNSIGNED_EXPIRY_MS ?? 24 * 3600 * 1000)],
+            OR (signed_xdr IS NULL AND status = 'BUILT' AND created_at <= now() - ($2 * interval '1 millisecond'))`,
+        [Number(process.env.JOURNAL_TERMINAL_RETENTION_MS ?? 30 * 24 * 3600 * 1000), unsignedIntentExpiryMs()],
       );
       const removed = (pruned as any).rowCount ?? 0;
       if (removed > 0) logEvent('journal.pruned', { backend: 'postgres', removed });
