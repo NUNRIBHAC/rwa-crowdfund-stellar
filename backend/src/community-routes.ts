@@ -1993,11 +1993,16 @@ async function initializeCommunityService(
   dependencies: CommunityRuntimeDependencies,
   storeFactory: () => Promise<CommunityStore> = communityStoreFromEnv,
 ): Promise<CommunityService> {
+  // An explicitly blank or invalid override must never start a destructive prune.
+  const rawRetention = process.env.COMMUNITY_RETENTION_DAYS;
+  const retentionDays = rawRetention === undefined ? 90 : Number(rawRetention.trim());
+  if ((rawRetention !== undefined && !/^\d+$/.test(rawRetention.trim())) || !Number.isSafeInteger(retentionDays) || retentionDays < 1)
+    throw new Error('COMMUNITY_RETENTION_DAYS must be a positive integer');
   const uploadOptions = privateApplicationOptionsFromEnv(process.env, dependencies.transport);
   const store = dependencies.store ?? (await storeFactory());
   try {
     const service = new CommunityService(store, {
-      retentionDays: Number(process.env.COMMUNITY_RETENTION_DAYS ?? 90),
+      retentionDays,
       ...uploadOptions,
     });
     await service.prune();
