@@ -717,8 +717,8 @@ export async function submitSoroban(id: string, input: { actor: string; xdr: str
     });
   }
 }
-// Journal-loss recovery: re-register one exact signed envelope whose journal
-// entry was lost (e.g. restored from a stale backup). Never builds, replaces
+// Journal-loss recovery: reconcile one exact signed envelope whose journal
+// entry is missing or incomplete after a restore. Never builds, replaces
 // or submits anything. A recovered unconfirmed intent blocks new builds for
 // that wallet (fail-closed) until its exact hash resolves on-chain.
 export async function recoverSoroban(input: { actor: string; xdr: string }): Promise<any> {
@@ -746,7 +746,17 @@ export async function recoverSoroban(input: { actor: string; xdr: string }): Pro
     const store = await readStore();
     quarantineHold(store);
     const existing = store.intents.find((i) => i.hash === hash);
-    if (existing) return { hash, status: existing.status, recovered: false };
+    if (existing) {
+      if (existing.actor !== input.actor) throw new Error('recovered transaction actor does not match the journal');
+      if (TERMINAL.includes(existing.status) || (!terminal && existing.signedXdr)) return { hash, status: existing.status, recovered: false };
+      if (!terminal) existing.signedXdr = tx.toXDR();
+      if (status === 'SUCCESS' && campaign === existing.campaign && existing.confirmedAmount === undefined) {
+        existing.confirmedAmount = confirmedAmountFromResult(result, existing.action, existing.actor, contractId, expectedToken());
+      }
+      existing.status = status;
+      await save(store);
+      return { hash, status, recovered: true, campaign: existing.campaign, held: !terminal };
+    }
     store.intents.push({ hash, campaign: campaign ?? 'recovered', actor: input.actor, action: 'recovered', xdr: tx.toXDR(), signedXdr: tx.toXDR(), status });
     await save(store);
     return { hash, status, recovered: true, campaign, held: status === 'NOT_FOUND' };
