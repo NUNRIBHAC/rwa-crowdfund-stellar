@@ -207,9 +207,9 @@ registerDiscoveryEndpoints(app, { listCampaignIds: async () => sorobanRegistered
 //    even if this secondary write fails
 //  - durable pending-proof queue (pending-contributors.ts, file-backed and
 //    independent of the journal AND the community store): every deferral is
-//    persisted, so the journal's ~30-day terminal pruning can never strand
-//    an unrecorded confirmed contribution the way a journal-only retry
-//    would during an extended outage
+//    persisted when the queue is available, so retries can outlast the journal's
+//    ~30-day terminal retention. A queue failure is logged separately; the
+//    journal remains the fallback while its terminal record is retained
 //  - reconciliation: startup + every 30 minutes drains the pending queue
 //    (hash-only entries re-derive from the network, post-prune-safe), then
 //    re-scans the journal's surviving SUCCESS contribute intents.
@@ -222,11 +222,15 @@ const recordConfirmedContributor = async (hash: string | undefined): Promise<voi
     await service.recordContributor(confirmed.campaignId, confirmed.contributor);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    console.error('contributor registry write deferred to pending queue:', hash, message);
-    // Hash-only entry: facts were not established here, so the drain will
-    // re-derive from the network. If facts WERE established above and only
-    // the registry write failed, the drain re-derives identically.
-    pendContribution({ hash, lastError: message });
+    try {
+      // Store only the hash; the drain re-derives the contribution from the network.
+      pendContribution({ hash, lastError: message });
+      console.error('contributor registry write deferred to pending queue:', hash, message);
+    } catch (queueError) {
+      // A secondary store outage cannot change the network result the caller sees.
+      // Preserve the queue as-is; the journal scan can retry while it has the intent.
+      console.error('contributor registry write could not be queued:', hash, message, queueError instanceof Error ? queueError.message : String(queueError));
+    }
   }
 };
 
