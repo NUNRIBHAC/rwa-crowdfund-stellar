@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import type { NewsPost } from '../community/api';
 import { fetchNewsFeed } from '../community/api';
 import { useI18n } from '../i18n';
-import { routeHash } from '../router';
+import { marketRouteHref } from '../sample-mode';
 
 export default function AccountNewsSection({ campaigns }: { campaigns: { id: string; name: string }[] }) {
   const { m, locale } = useI18n();
@@ -41,7 +41,7 @@ export default function AccountNewsSection({ campaigns }: { campaigns: { id: str
           <h3>{p.title}</h3>
           <p className="news-meta">
             {new Date(p.createdAt).toLocaleDateString(locale)} -{' '}
-            <a href={routeHash({ name: 'campaign', campaignId: p.campaignId })}>{nameById.get(p.campaignId)}</a> - {m.community.newsAuthorDemo}
+            <a href={marketRouteHref({ name: 'campaign', campaignId: p.campaignId }, false)}>{nameById.get(p.campaignId)}</a> - {m.community.newsAuthorDemo}
           </p>
           <p>{p.body}</p>
         </article>

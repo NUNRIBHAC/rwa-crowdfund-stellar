@@ -6,7 +6,7 @@ import { campaignStatus } from '../components/CampaignCard';
 import { deadlineInfo, formatAmount, regionName, shorten } from '../format';
 import { profileFor, type CampaignProfile } from '../data/profiles';
 import { composeInstrumentLabel } from '../data/instruments';
-import { routeHash } from '../router';
+import { marketRouteHref } from '../sample-mode';
 import { useI18n } from '../i18n';
 import DocumentsList from '../components/DocumentsList';
 import RewardsList from '../components/RewardsList';
@@ -48,7 +48,7 @@ export default function CampaignDetail({ market, campaignId }: { market: Market;
           {market.fixtureMode ? m.campaign.notFoundFixtureSuffix : ''}.
         </p>
         <p>
-          <a href={routeHash({ name: 'investments' }) + (market.fixtureMode ? '?fixtures=1' : '')}>{m.campaign.backToAll}</a>
+          <a href={marketRouteHref({ name: 'investments' }, market.fixtureMode)}>{m.campaign.backToAll}</a>
         </p>
       </section>
     );
@@ -64,7 +64,7 @@ export default function CampaignDetail({ market, campaignId }: { market: Market;
   return (
     <article className="campaign-page">
       <p className="breadcrumb">
-        <a href={routeHash({ name: 'investments' }) + (market.fixtureMode ? '?fixtures=1' : '')}>{m.campaign.backToAll}</a> / {campaign.name}
+        <a href={marketRouteHref({ name: 'investments' }, market.fixtureMode)}>{m.campaign.backToAll}</a> / {campaign.name}
       </p>
 
       <header className="campaign-head">

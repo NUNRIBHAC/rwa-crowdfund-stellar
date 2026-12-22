@@ -1,5 +1,5 @@
 import { useI18n } from '../i18n';
-import { routeHash } from '../router';
+import { marketRouteHref } from '../sample-mode';
 import { shorten } from '../format';
 import { testnetContractFor } from '../data/testnetCatalog';
 
@@ -11,7 +11,7 @@ export default function SampleContractLink({ campaignId }: { campaignId: string 
   if (!contractId) return null;
   return (
     <p className="sample-contract-link">
-      <a href={routeHash({ name: 'campaign', campaignId }) + '?fixtures=0'} target="_blank" rel="noopener noreferrer" data-testnet-contract={contractId}>
+      <a href={marketRouteHref({ name: 'campaign', campaignId }, false)} target="_blank" rel="noopener noreferrer" data-testnet-contract={contractId}>
         {m.card.contractData} · Stellar Testnet <code>{shorten(contractId, 8, 6)}</code>
       </a>
     </p>
