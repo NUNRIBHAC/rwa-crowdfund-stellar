@@ -436,6 +436,48 @@ test('per-actor open intent cap blocks further builds until intents resolve', { 
   await buildSoroban('s1', { actor: Keypair.random().publicKey(), action: 'contribute', amount: '1' });
 });
 
+for (const legacy of [false, true]) {
+  test(`the open-intent cap ignores expired ${legacy ? 'legacy undated' : 'timestamped'} unsigned preparations`, async (t) => {
+    reset();
+    process.env.SOROBAN_MAX_OPEN_INTENTS = '1';
+    const start = Date.now();
+    let now = start;
+    t.mock.method(Date, 'now', () => now);
+    const first = await buildSoroban('s1', { actor: actor.publicKey(), action: 'contribute', amount: '1' });
+    const file = process.env.SOROBAN_INTENTS_PATH!;
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (legacy) {
+      delete stored.intents[0].createdAt;
+      fs.writeFileSync(file, JSON.stringify(stored));
+    }
+    await assert.rejects(buildSoroban('s1', { actor: actor.publicKey(), action: 'contribute', amount: '2' }), /too many open intents/);
+    now += 25 * 60 * 60 * 1000;
+    const next = await buildSoroban('s1', { actor: actor.publicKey(), action: 'contribute', amount: '2' });
+    assert.notEqual(next.hash, first.hash);
+    const remaining = JSON.parse(fs.readFileSync(file, 'utf8')).intents;
+    assert.deepEqual(
+      remaining.map((entry: { hash: string }) => entry.hash),
+      [next.hash],
+    );
+    assert.equal(remaining[0].createdAt, new Date(now).toISOString());
+  });
+}
+
+test('aging a signed unresolved intent never frees the open-intent cap or removes the envelope', async (t) => {
+  reset();
+  process.env.SOROBAN_MAX_OPEN_INTENTS = '1';
+  const start = Date.now();
+  let now = start;
+  t.mock.method(Date, 'now', () => now);
+  const first = await buildSoroban('s1', { actor: actor.publicKey(), action: 'contribute', amount: '1' });
+  const envelope = signed(first);
+  await submitSoroban('s1', { actor: actor.publicKey(), xdr: envelope });
+  now += 25 * 60 * 60 * 1000;
+  await assert.rejects(buildSoroban('s1', { actor: actor.publicKey(), action: 'contribute', amount: '2' }), /unresolved/);
+  const rows = JSON.parse(fs.readFileSync(process.env.SOROBAN_INTENTS_PATH!, 'utf8')).intents;
+  assert.equal(rows[0].signedXdr, envelope);
+});
+
 test('build and recover rate limits reject bursts per actor', { skip: !fixtureAvailable }, async () => {
   reset();
   process.env.SOROBAN_BUILD_RATE_PER_MIN = '2';

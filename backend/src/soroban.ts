@@ -26,7 +26,7 @@ export const sorobanDeps = {
 const passphrase = Networks.TESTNET;
 const expectedToken = () => new Asset('USDC', process.env.USDC_ISSUER ?? '').contractId(passphrase);
 const WASM_HASH = '202c9d7e59623c06d1eb2f1ade4cbd187a73ccd3f8154673593820c71db1b564';
-import { journalBackend, readJournalSummary } from './journal.js';
+import { journalBackend, readJournalSummary, unsignedIntentExpired } from './journal.js';
 import type { Intent, IntentStore, IntentSummaryStore } from './journal.js';
 // Registry entries come in two shapes. v1 entries point at one reviewed
 // crowdfund contract; v2 entries point at the share-token + offering pair
@@ -89,7 +89,10 @@ async function save(store: IntentStore): Promise<void> {
 // rate limiter is shared across processes through the Postgres backend
 // (per-process fallback on the single-instance file backend).
 const TERMINAL = ['SUCCESS', 'FAILED'];
-const openIntents = (store: IntentStore, actor: string): Intent[] => store.intents.filter((i) => i.actor === actor && !TERMINAL.includes(i.status));
+const openIntents = (store: IntentStore, actor: string): Intent[] => {
+  const now = Date.now();
+  return store.intents.filter((i) => i.actor === actor && !TERMINAL.includes(i.status) && !unsignedIntentExpired(i, now));
+};
 const openIntentCap = (): number => Number.parseInt(process.env.SOROBAN_MAX_OPEN_INTENTS ?? '25', 10);
 const rateHits = new Map<string, number[]>();
 // Rate limit is shared across every process on the journal database when the
@@ -640,6 +643,7 @@ export async function buildSoroban(id: string, input: { actor: string; action: s
       amount: input.action === 'withdraw' ? undefined : input.action === 'refund' ? refundAmount : input.amount,
       xdr: prepared.toXDR(),
       status: 'BUILT',
+      createdAt: new Date(Date.now()).toISOString(),
     });
     await save(store);
   });
@@ -942,7 +946,15 @@ export async function buildCampaignDeploy(input: { actor: string; id: string; na
     if (unresolved) throw new Error(`prior signed intent ${unresolved.hash} is unresolved; check/retry exact hash, do not build a replacement`);
     const open = openIntents(store, input.actor);
     if (open.length >= openIntentCap()) throw new Error(`too many open intents (${open.length}); resolve signed intents or let unsigned ones expire`);
-    store.intents.push({ hash, campaign: input.id, actor: input.actor, action: `deploy-${step}`, xdr: prepared.toXDR(), status: 'BUILT' });
+    store.intents.push({
+      hash,
+      campaign: input.id,
+      actor: input.actor,
+      action: `deploy-${step}`,
+      xdr: prepared.toXDR(),
+      status: 'BUILT',
+      createdAt: new Date(Date.now()).toISOString(),
+    });
     await save(store);
   });
   return {
@@ -1406,7 +1418,15 @@ export async function buildCampaignDeployV2(input: {
     if (unresolved) throw new Error(`prior signed intent ${unresolved.hash} is unresolved; check/retry exact hash, do not build a replacement`);
     const open = openIntents(store, input.actor);
     if (open.length >= openIntentCap()) throw new Error(`too many open intents (${open.length}); resolve signed intents or let unsigned ones expire`);
-    store.intents.push({ hash, campaign: input.id, actor: input.actor, action: next.action, xdr: prepared.toXDR(), status: 'BUILT' });
+    store.intents.push({
+      hash,
+      campaign: input.id,
+      actor: input.actor,
+      action: next.action,
+      xdr: prepared.toXDR(),
+      status: 'BUILT',
+      createdAt: new Date(Date.now()).toISOString(),
+    });
     await save(store);
   });
   return {
