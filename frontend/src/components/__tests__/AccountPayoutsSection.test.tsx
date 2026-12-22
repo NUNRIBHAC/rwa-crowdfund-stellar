@@ -36,7 +36,7 @@ describe('AccountPayoutsSection', () => {
               hash: 'a1b2',
               campaign: 'qa-backfill2',
               action: 'refund',
-              amount: '10000000',
+              amount: '1',
               status: 'SUCCESS',
               createdAt: '2026-10-30T10:00:00Z',
               updatedAt: '2026-10-30T10:05:00Z',
@@ -52,6 +52,23 @@ describe('AccountPayoutsSection', () => {
     expect(li.textContent).toContain('1 USDC');
     const link = li.querySelector('a')!;
     expect(link.getAttribute('href')).toBe('https://stellar.expert/explorer/testnet/tx/a1b2');
+  });
+
+  it.each([
+    ['withdraw', '1.2500000', '1.25 USDC'],
+    ['refund', '0.0000001', '0.0000001 USDC'],
+    ['withdraw', '9007199254740993.0000001', '9,007,199,254,740,993.0000001 USDC'],
+    ['withdraw', null, null],
+    ['refund', 'invalid', null],
+  ])('shows %s USDC amount %s without scaling twice or crashing', async (action, amount, expected) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(ok({ payouts: [{ hash: 'test-hash', campaign: 'test-payout', action, amount, status: 'SUCCESS', createdAt: null }] })),
+    );
+    renderSection();
+    const item = (await screen.findByText('test-payout')).closest('li')!;
+    if (expected === null) expect(item.textContent).not.toContain('USDC');
+    else expect(item.textContent).toContain(expected);
   });
 
   it('honest empty state when no completed payouts exist', async () => {
