@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Pool } from 'pg';
-import { PostgresJournal } from '../src/journal.js';
+import { PostgresJournal, type Intent } from '../src/journal.js';
 
 // Explicitly invoked integration test, never points at the app's database.
 const url = new URL(process.env.JOURNAL_RATE_TEST_DATABASE_URL ?? 'invalid:');
@@ -46,6 +46,53 @@ test('real Postgres: expiry, index plan, bounded batch and concurrent admission'
     await assert.rejects(peers[0].rateLimit('long-window', 1, day), /rate limit exceeded/);
     assert.equal(Number((await pool.query("SELECT count(*) FROM pg_locks WHERE locktype='advisory'")).rows[0].count), 0);
   } finally {
+    await pool.end();
+  }
+});
+
+test('journal upserts keep unchanged timestamps and expire old terminal rows', async () => {
+  const pool = new Pool({ connectionString: url.href });
+  const journal = new PostgresJournal(pool);
+  const row = (key: string, status: string): Intent => ({
+    hash: key.repeat(64),
+    campaign: 'fixture-campaign',
+    actor: 'fixture-actor',
+    action: 'contribute',
+    xdr: 'synthetic persistence fixture',
+    status,
+  });
+  const expired = row('a', 'SUCCESS');
+  const unchanged = row('b', 'FAILED');
+  const changed = row('c', 'BUILT');
+  const inserted = row('d', 'SIGNED');
+  const previous = process.env.JOURNAL_TERMINAL_RETENTION_MS;
+  process.env.JOURNAL_TERMINAL_RETENTION_MS = String(30 * 24 * 60 * 60 * 1000);
+  try {
+    await journal.save({ intents: [] });
+    await pool.query('TRUNCATE soroban_intents');
+    await journal.save({ intents: [expired, unchanged, changed] });
+    await pool.query("UPDATE soroban_intents SET updated_at = now() - interval '31 days' WHERE hash = $1", [expired.hash]);
+    const recent = (
+      await pool.query("UPDATE soroban_intents SET updated_at = now() - interval '2 days' WHERE hash IN ($1, $2) RETURNING updated_at", [
+        unchanged.hash,
+        changed.hash,
+      ])
+    ).rows[0].updated_at as Date;
+
+    await journal.save({ intents: [expired, unchanged, { ...changed, status: 'SUCCESS', confirmedAmount: '1.25' }, inserted] });
+    const { rows } = await pool.query('SELECT hash, status, confirmed_amount, updated_at FROM soroban_intents ORDER BY hash');
+    assert.deepEqual(
+      rows.map((r) => r.hash),
+      [unchanged.hash, changed.hash, inserted.hash],
+    );
+    assert.equal(rows[0].updated_at.getTime(), recent.getTime());
+    assert.equal(rows[1].status, 'SUCCESS');
+    assert.equal(rows[1].confirmed_amount, '1.25');
+    assert.ok(rows[1].updated_at.getTime() > recent.getTime());
+    assert.ok(rows[2].updated_at.getTime() > recent.getTime());
+  } finally {
+    if (previous === undefined) delete process.env.JOURNAL_TERMINAL_RETENTION_MS;
+    else process.env.JOURNAL_TERMINAL_RETENTION_MS = previous;
     await pool.end();
   }
 });
