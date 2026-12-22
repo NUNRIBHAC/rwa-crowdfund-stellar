@@ -341,12 +341,12 @@ export class PostgresJournal implements Journal {
   static async connect(url: string | undefined): Promise<PostgresJournal> {
     if (!url) throw new Error('SOROBAN_JOURNAL_BACKEND=postgres requires SOROBAN_JOURNAL_DATABASE_URL; refusing to fall back to a volatile file journal');
     assertTestSafeDatabaseUrl(url, 'SOROBAN_JOURNAL_DATABASE_URL');
+    // The advisory lock owns one pooled connection while its critical section
+    // reads or saves using a second. A pool of one would wait on itself.
+    const max = poolMaxFromEnv(process.env.SOROBAN_JOURNAL_POOL_MAX, 'SOROBAN_JOURNAL_POOL_MAX', 5);
+    if (max < 2) throw new Error('SOROBAN_JOURNAL_POOL_MAX must be at least 2 for the PostgreSQL transaction journal');
     const { Pool } = (await import('pg')).default;
-    // Small pool: hosted providers cap direct connections per database and the demo is single-instance.
-    // Override with SOROBAN_JOURNAL_POOL_MAX for tighter budgets (e.g. Prisma free: 5 usable direct).
-    return new PostgresJournal(
-      trackDatabasePool(new Pool({ connectionString: url, max: poolMaxFromEnv(process.env.SOROBAN_JOURNAL_POOL_MAX, 'SOROBAN_JOURNAL_POOL_MAX', 5) }), url),
-    );
+    return new PostgresJournal(trackDatabasePool(new Pool({ connectionString: url, max }), url));
   }
   // Session advisory lock with a backend-stability check. Session locks only
   // work when every query lands on the same Postgres backend; a transaction

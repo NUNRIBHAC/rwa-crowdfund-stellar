@@ -85,6 +85,16 @@ test('postgres backend without a database URL fails closed, never falls back', a
   delete process.env.SOROBAN_JOURNAL_BACKEND;
 });
 
+test('postgres transaction journal refuses a one-connection pool before opening it', async (t) => {
+  const previous = process.env.SOROBAN_JOURNAL_POOL_MAX;
+  process.env.SOROBAN_JOURNAL_POOL_MAX = '1';
+  t.after(() => {
+    if (previous === undefined) delete process.env.SOROBAN_JOURNAL_POOL_MAX;
+    else process.env.SOROBAN_JOURNAL_POOL_MAX = previous;
+  });
+  await assert.rejects(PostgresJournal.connect('postgresql://localhost:1/f2_test'), /SOROBAN_JOURNAL_POOL_MAX must be at least 2/);
+});
+
 // In-memory fake of the pg pool surface: records statements and emulates the
 // upsert so the row-mapping and transaction discipline are tested without a
 // live database.
