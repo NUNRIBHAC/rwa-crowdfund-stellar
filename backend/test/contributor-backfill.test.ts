@@ -188,6 +188,29 @@ test('generic RPC failure mid-scan keeps the checkpoint at the last fully proces
   assert.deepEqual(recorded, [G1]); // G2 sits beyond window 1; never recorded before its window completes
 });
 
+test('missing event array leaves the last good checkpoint intact and the next run retries that window', async () => {
+  const client = new FakeClient(12000, 1, [contributed(100, G1), contributed(6000, G2)]);
+  const getEvents = client.getEvents.bind(client);
+  let incomplete = true;
+  client.getEvents = (async (params: any) => {
+    const normal = await getEvents(params);
+    if (params.startLedger === 5001 && incomplete) return {};
+    return normal;
+  }) as FakeClient['getEvents'];
+  const { run, recorded, checkpoints } = harness(client);
+  await assert.rejects(run(), /no event array/);
+  assert.deepEqual(
+    checkpoints.map((c) => c.processedThroughLedger),
+    [5000],
+  );
+  assert.deepEqual(recorded, [G1]);
+
+  incomplete = false;
+  await run();
+  assert.deepEqual(recorded, [G1, G2]);
+  assert.equal(checkpoints.at(-1).processedThroughLedger, 12000);
+});
+
 test('re-run is idempotent and advances the cursor to latest', async () => {
   const client = new FakeClient(2000, 1, [contributed(100, G1)]);
   const first = harness(client);

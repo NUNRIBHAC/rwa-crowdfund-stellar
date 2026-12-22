@@ -161,7 +161,8 @@ export async function backfillCampaignContributors(opts: {
   while (cursor <= latest) {
     const windowEnd = Math.min(cursor + windowLedgers - 1, latest);
     const page = await client.getEvents({ startLedger: cursor, filters, limit: eventLimit });
-    const events = Array.isArray(page.events) ? page.events : [];
+    if (!Array.isArray(page?.events)) throw new Error('event response has no event array; refusing to advance checkpoint');
+    const events = page.events;
     // A window that returns exactly the limit may be truncated; advancing
     // past it could silently drop contributions, so fail the run here and
     // keep the checkpoint at the last fully processed window.
