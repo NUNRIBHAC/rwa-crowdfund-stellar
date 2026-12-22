@@ -392,16 +392,20 @@ function verifySignedTx(actor: string, xdrIn: string): Transaction {
 // Persist a status transition for one intent inside the journal lock. Runs
 // after network I/O completes, so the lock is held for a read-update-save
 // only, never across an RPC call.
-async function recordStatus(hash: string, status: string, confirmedAmount?: string): Promise<void> {
+async function recordStatus(hash: string, status: string, confirmedAmount?: string): Promise<string> {
   return guarded(async () => {
     const store = await readStore();
     const intent = store.intents.find((i) => i.hash === hash);
     if (!intent) throw new Error('signed intent not found');
+    // The ledger check may finish while a send is still waiting for its RPC
+    // response. Preserve the first terminal state and return it to the caller.
+    const capture = confirmedAmount !== undefined && status === 'SUCCESS' && intent.confirmedAmount === undefined;
+    if (TERMINAL.includes(intent.status) && (status !== intent.status || !capture)) return intent.status;
     intent.status = status;
-    // Forward capture only: set once from the confirmed transfer event, never
-    // overwritten, never derived from the build-time amount.
-    if (confirmedAmount !== undefined && status === 'SUCCESS' && intent.confirmedAmount === undefined) intent.confirmedAmount = confirmedAmount;
+    // Forward capture only: never derive it from the build-time amount.
+    if (capture) intent.confirmedAmount = confirmedAmount;
     await save(store);
+    return intent.status;
   });
 }
 export type ConfirmedTransfer = { from: string; to: string; asset: string; units: bigint; emitter?: string };
@@ -695,16 +699,19 @@ export async function submitSoroban(id: string, input: { actor: string; xdr: str
       if (r?.terminal) return { hash, status: r.status, confirmed: r.status === 'SUCCESS' };
       // Phase 3 (no lock): broadcast. Phase 4 (lock): persist the outcome.
       const store = await readStore();
-      const intent = store.intents.find((i) => i.hash === hash)!;
-      const sendTx = TransactionBuilder.fromXDR(intent.signedXdr!, passphrase) as Transaction;
+      const intent = store.intents.find((i) => i.hash === hash);
+      if (intent && TERMINAL.includes(intent.status)) return { hash, status: intent.status, confirmed: intent.status === 'SUCCESS' };
+      if (!intent?.signedXdr) throw new Error('signed intent not found');
+      const sendTx = TransactionBuilder.fromXDR(intent.signedXdr, passphrase) as Transaction;
       try {
         const result = await sorobanDeps.client().sendTransaction(sendTx);
         if (result.hash !== hash) throw new Error('RPC returned mismatched transaction hash');
-        const status = result.status === 'ERROR' ? 'UNKNOWN' : result.status;
-        await recordStatus(hash, status);
+        const status = await recordStatus(hash, result.status === 'ERROR' ? 'UNKNOWN' : result.status);
+        if (TERMINAL.includes(status)) return { hash, status, confirmed: status === 'SUCCESS' };
         return { hash, status, confirmed: false, message: 'Submission is not confirmation. Check the hash before another action.' };
       } catch (err) {
-        await recordStatus(hash, 'UNKNOWN');
+        const status = await recordStatus(hash, 'UNKNOWN');
+        if (TERMINAL.includes(status)) return { hash, status, confirmed: status === 'SUCCESS' };
         throw err;
       }
     });
@@ -818,7 +825,8 @@ export async function statusSoroban(hash: string): Promise<any> {
   if (result.status === 'SUCCESS' || result.status === 'FAILED') {
     const v1 = result.status === 'SUCCESS' ? v1Entries().find((e) => e.id === intent.campaign) : undefined;
     const confirmed = v1 ? confirmedAmountFromResult(result, intent.action, intent.actor, v1.contractId, expectedToken()) : undefined;
-    await recordStatus(hash, result.status, confirmed);
+    const status = await recordStatus(hash, result.status, confirmed);
+    if (status !== result.status) return { hash, status, confirmed: status === 'SUCCESS' };
   }
   // Forward-only evidence for this exact checked hash and ledger. Cached
   // terminal statuses above do not recreate missing network evidence.
