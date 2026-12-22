@@ -9,14 +9,8 @@ Both portals are live on the Oracle VM (observed 2026-11-06).
   since 2026-11-06 by the `public-docs` nginx container on the Oracle VM
   (static files behind https-portal, same pattern as the private portal but
   without htpasswd).
-- Previous address
-  [blockallisto-docs.onrender.com](https://blockallisto-docs.onrender.com)
-  suspended since at latest 2026-11-06 (Render Hobby workspace over its 5 GB
-  free monthly bandwidth); no longer the host.
-- Verified 2026-11-02 (pre-suspension, on Render): all routes 200, search
-  functional, leak grep clean (see below). Re-verified 2026-11-06 on the
-  Oracle host: homepage 200 in a real browser, demo link points at the
-  current demo host.
+- Re-verified 2026-11-06 on the Oracle host: homepage 200 in a real browser,
+  with the demo link pointing at the Oracle demo.
 - Build command: `cd portal && npm ci && npm run build:public`
 - Publish: rsync `portal/build-public/` into `/home/opc/public-docs/html/` on
   the VM. Update files in place; if the `html` directory itself is ever

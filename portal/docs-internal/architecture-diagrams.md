@@ -3,7 +3,7 @@
 These diagrams render with the Mermaid theme (see the portal config change in
 this package). They are text, so they diff in pull requests instead of rotting
 in a drawing tool. Sources of truth: backend/src, contracts/crowdfund, and the
-observed hosting inventory (2 Nov 2026).
+hosting notes in [Environments and infrastructure](environments.md).
 
 ## Component map
 
@@ -14,24 +14,21 @@ flowchart LR
         Freighter[Freighter wallet]
     end
 
-    subgraph Render free tier
-        Demo[Demo backend - blockallisto-demo]
-        Staging[Staging backend - rwa-crowdfund-staging]
-        PublicDocs[Public docs portal - static site]
-    end
-
-    subgraph Neon Postgres
-        DemoDB[(Demo journal DB)]
-        StagingDB[(Staging journal DB)]
-    end
-
     subgraph Oracle Always Free VM
+        Demo[Demo app container]
+        Staging[Staging app container]
+        PublicDocs[Public docs portal - static site]
         Weblate[Weblate - translations]
         Kuma[Uptime Kuma]
         Bitwarden[Bitwarden]
         PrivateDocs[Private docs portal - basic auth]
         Backup[Nightly encrypted backup job]
         Snapshot[30-min event archive snapshot job]
+    end
+
+    subgraph Application PostgreSQL
+        DemoDB[(Demo database)]
+        StagingDB[(Staging database)]
     end
 
     subgraph Stellar testnet
@@ -90,18 +87,19 @@ flowchart TD
     Gitleaks[Gitleaks history + tree scan]
     JS[JS job: lint, format, tests, coverage gates, npm audit]
     Rust[Soroban job: cargo test, cargo audit, contract build, Wasm fixture check]
-    RenderDemo[Render auto-deploy demo/staging]
+    Release[Operator releases pinned demo or staging image on Oracle]
     Weblate[Weblate pulls repo strings]
     I18nCheck[i18n JSON projection check in CI]
-    PublicDocs[Public docs auto-deploy on Render]
+    PublicDocs[Public docs rsynced to Oracle VM]
     PrivateDocs[Private docs rsynced to Oracle VM]
 
     Dev --> CI
     CI --> Gitleaks
     CI --> JS
     CI --> Rust
-    CI --> RenderDemo
-    CI --> PublicDocs
+    Operator[Explicit release step]
+    Operator --> Release
+    Operator --> PublicDocs
     Weblate --> I18nCheck
-    CI --> PrivateDocs
+    Operator --> PrivateDocs
 ```

@@ -80,14 +80,14 @@ test('a campaign-registry failure still serves the static page list', async () =
 });
 
 test('PUBLIC_ORIGIN env overrides request-derived origin', async () => {
-  process.env.PUBLIC_ORIGIN = 'https://blockallisto-demo.onrender.com/';
+  process.env.PUBLIC_ORIGIN = 'https://demo.example.com/';
   try {
     const app = express();
     registerDiscoveryEndpoints(app);
     await withServer(app, async (base) => {
       const res = await fetch(`${base}/sitemap.xml`);
       const body = await res.text();
-      assert.match(body, /<loc>https:\/\/blockallisto-demo\.onrender\.com\/<\/loc>/);
+      assert.match(body, /<loc>https:\/\/demo\.example\.com\/<\/loc>/);
     });
   } finally {
     delete process.env.PUBLIC_ORIGIN;
@@ -95,7 +95,7 @@ test('PUBLIC_ORIGIN env overrides request-derived origin', async () => {
 });
 
 test('robots.txt allows the site, excludes /api, references the sitemap', async () => {
-  process.env.RENDER_EXTERNAL_URL = 'https://rwa-crowdfund-staging.onrender.com';
+  process.env.RENDER_EXTERNAL_URL = 'https://staging.example.com';
   try {
     const app = express();
     registerDiscoveryEndpoints(app);
@@ -106,7 +106,7 @@ test('robots.txt allows the site, excludes /api, references the sitemap', async 
       const body = await res.text();
       assert.match(body, /User-agent: \*/);
       assert.match(body, /Disallow: \/api\//);
-      assert.match(body, /Sitemap: https:\/\/rwa-crowdfund-staging\.onrender\.com\/sitemap\.xml/);
+      assert.match(body, /Sitemap: https:\/\/staging\.example\.com\/sitemap\.xml/);
     });
   } finally {
     delete process.env.RENDER_EXTERNAL_URL;

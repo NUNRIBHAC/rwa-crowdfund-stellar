@@ -12,8 +12,6 @@ State as of 2026-11-02; verify before relying.
   2026-11-01, but that is not evidence of the failure chain, and a
   whole-VM outage is silent today. Closing this gap is owned by the
   tooling work.
-- Render free-tier services sleep when idle; expect ~30s cold starts, which
-  naive uptime checks can misread as downtime.
 - Not covered yet: the docs portals, the demo/staging apps on a
   notification-enabled channel, and the archive sync gap detection (planned
   with the durable archive work).

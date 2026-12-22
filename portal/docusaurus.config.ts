@@ -71,7 +71,7 @@ const config: Config = {
 
   // Mermaid only exists in internal docs; the theme bundles the whole
   // mermaid library, so keep it out of the public build (weight and the
-  // Render free build's memory). A public doc that ever needs a diagram must
+  // public build's memory budget). A public doc that ever needs a diagram must
   // move this flag back out of the conditional.
   ...(isInternal ? { markdown: { mermaid: true } } : {}),
   themes: [

@@ -140,7 +140,7 @@ describe('isolated rehearsal interface', () => {
   it('refuses hosted origins before sending any request', async () => {
     const send = vi.fn();
     vi.stubGlobal('fetch', send);
-    vi.stubGlobal('window', { location: { hostname: 'blockallisto-demo.onrender.com' } });
+    vi.stubGlobal('window', { location: { hostname: 'demo.example.com' } });
     await expect(rehearsalRequest('fixture', '/meetings/id')).rejects.toThrow('loopback');
     expect(send).not.toHaveBeenCalled();
   });

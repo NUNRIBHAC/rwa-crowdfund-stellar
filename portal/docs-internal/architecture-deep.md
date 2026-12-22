@@ -21,7 +21,7 @@
   floor-clamped ledger ranges, versioned checkpoints (`BACKFILL_VERSION=2`),
   records its synthetic actor as `backend-backfill`.
 - Admin reconciliation endpoint guarded by an `x-admin-key` header; the key
-  lives in Render environment variables.
+  is supplied by the deployment environment, not stored in the repository.
 - Rate limiting, sitemap generation, TOTP service for account 2FA.
 
 ## Contracts
