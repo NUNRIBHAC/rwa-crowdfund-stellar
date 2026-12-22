@@ -42,7 +42,11 @@ import { drainPendingContributors, pendContribution, readPending } from './pendi
 import { reconcileCampaigns, RECONCILIATION_SEMANTICS } from './reconciliation.js';
 import { backfillCampaignContributors } from './contributor-backfill.js';
 import { communityServiceFromEnv, createCommunityRouter } from './community-routes.js';
-import { mailerFromEnv } from './mailer.js';
+import { allowedRecipientsFromEnv, mailerFromEnv } from './mailer.js';
+import { createFoundingRouter } from './founding-routes.js';
+import { foundingPool } from './founding-db.js';
+import { pruneFoundingInterests } from './founding-interests.js';
+import { DEFAULT_MAIL_BUDGET_PER_DAY, DEFAULT_MAIL_BUDGET_PER_HOUR, sendBudgetedMail } from './email-auth.js';
 import { buildShareRegister, type ShareRegisterPayload } from './share-register.js';
 import { buildCapTable, holdingFromCapTable, CORPORATE_ACTIONS_SEMANTICS } from './corporate-actions.js';
 import { archiveCampaignEvents, eventArchiveBackend, archiveIdentity, archiveSnapshotJsonl, verifyArchiveSnapshot } from './event-archive.js';
@@ -120,8 +124,8 @@ app.use((req, res, next) => {
 app.use(
   cors({
     origin: (origin, done) => done(null, !origin || allowedOrigins().includes(origin)),
-    methods: ['GET', 'POST', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'x-admin-key', 'authorization'],
+    methods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'x-admin-key', 'authorization', 'x-community-session', 'x-community-csrf'],
   }),
 );
 // Request-level metrics. Registered before body parsing and the read limiter
@@ -405,6 +409,48 @@ app.get('/api/operator/metrics', requireAdmin, (_req, res) => {
   res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
   res.end(metrics.serialize());
 });
+// Dedicated, optional database. Setting a URL does not enable routes, and
+// the runtime never applies migrations or opens a pool when unconfigured.
+const foundingDatabaseUrl = process.env.FOUNDING_DATABASE_URL;
+let foundingDatabase: ReturnType<typeof foundingPool> | undefined;
+const currentFoundingPool = () => (foundingDatabaseUrl ? (foundingDatabase ??= foundingPool(foundingDatabaseUrl)) : null);
+const foundingCommunity = async () => (await communityServiceFromEnv()).store;
+const positiveMailBudget = (raw: string | undefined, fallback: number) => {
+  const n = Number(raw);
+  return Number.isFinite(n) && n >= 1 ? Math.floor(n) : fallback;
+};
+app.use(
+  createFoundingRouter({
+    pool: currentFoundingPool,
+    community: foundingCommunity,
+    canMail: (email) => allowedRecipientsFromEnv()?.has(email) ?? false,
+    mail: () => {
+      if (!allowedRecipientsFromEnv()) return null;
+      const mailer = mailerFromEnv();
+      if (!mailer) return null;
+      return async (message) =>
+        sendBudgetedMail(
+          await foundingCommunity(),
+          mailer,
+          message,
+          Date.now(),
+          positiveMailBudget(process.env.COMMUNITY_EMAIL_MAX_SENDS_PER_HOUR, DEFAULT_MAIL_BUDGET_PER_HOUR),
+          positiveMailBudget(process.env.COMMUNITY_EMAIL_MAX_SENDS_PER_DAY, DEFAULT_MAIL_BUDGET_PER_DAY),
+        );
+    },
+  }),
+);
+if (foundingDatabaseUrl)
+  startBackgroundTask(
+    async () => {
+      const pool = currentFoundingPool();
+      // Keep expiring stored data even if the collection flag has been shut off.
+      if (pool) await pruneFoundingInterests(pool);
+    },
+    15 * 60_000,
+    () => console.error('founding interest retention unavailable'),
+  );
+
 const COMMUNITY_PATH =
   /^\/api\/(auth|support|issuer-applications|companies|comments|news|notifications|podcast)(\/|$)|^\/api\/campaigns\/[^/]+\/(comments|news|metadata|evidence|podcast|reports|investment-documents|share-register\.(json|csv|pdf)|corporate-actions|messages)(\/|$|\?)|^\/api\/admin\/(comments|tickets|issuer-applications|audit-log|abuse-diagnostics)(\/|$)|^\/api\/operator(\/|$)|^\/api\/investment-documents(\/|$)/;
 app.use((req, res, next) => {

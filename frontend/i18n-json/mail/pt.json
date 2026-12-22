@@ -8,5 +8,7 @@
   "resetRequested": "Foi pedida uma reposição de palavra-passe para a conta {email}. Use este token de reposição de utilização única (válido por 1 hora):",
   "resetIgnore": "Se não fez este pedido, ignore esta mensagem - a palavra-passe atual mantém-se válida.",
   "resetSignout": "Ao repor a palavra-passe, todas as sessões existentes são terminadas; a autenticação de dois fatores, quando ativa, continua a ser exigida no próximo início de sessão.",
-  "demoLine": "Isto é uma demonstração na testnet Stellar. Não estão envolvidos fundos reais."
+  "demoLine": "Isto é uma demonstração na testnet Stellar. Não estão envolvidos fundos reais.",
+  "foundingVerifySubject": "Lista de interesse Blockallisto: confirme o seu email",
+  "foundingVerifyBody": "Introduza este código de utilização única em 15 minutos. Isto apenas confirma o interesse. Não há pagamento, investimento, direitos nem retorno. Se não fez este pedido, ignore esta mensagem."
 }

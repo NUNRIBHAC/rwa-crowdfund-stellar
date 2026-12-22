@@ -8,5 +8,7 @@
   "resetRequested": "有人請求重設帳戶 {email} 的密碼。請使用此一次性重設令牌（1小時內有效）:",
   "resetIgnore": "如果這不是您的操作，請忽略此郵件 - 目前密碼仍然有效。",
   "resetSignout": "重設密碼將登出所有現有工作階段；如果啟用了兩步驟驗證，下次登入時仍需驗證。",
-  "demoLine": "這是 Stellar 測試網上的示範部署。不涉及任何真實資金。"
+  "demoLine": "這是 Stellar 測試網上的示範部署。不涉及任何真實資金。",
+  "foundingVerifySubject": "Blockallisto 意向登記：驗證電子郵件",
+  "foundingVerifyBody": "請在 15 分鐘內輸入此一次性驗證碼。這僅確認意向，不涉及付款、投資、任何權利或回報。如果您未提出要求，請忽略此郵件。"
 }

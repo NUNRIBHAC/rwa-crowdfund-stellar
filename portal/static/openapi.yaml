@@ -27,6 +27,7 @@ tags:
   - name: Support
   - name: Issuer
   - name: Notifications
+  - name: Founding campaign
 components:
   securitySchemes:
     sessionAuth:
@@ -40,6 +41,309 @@ components:
       name: x-admin-key
       description: Shared admin secret (timing-safe compared against ADMIN_SECRET).
 paths:
+  /api/founding-campaign/interest:
+    post:
+      operationId: registerFoundingInterest
+      tags:
+        - Founding campaign
+      summary: Register no-payment interest with explicit consent
+      description: Feature off by default. Named recognition requires a displayName; anonymous recognition forbids it. No funds or
+        account are created.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - recognition
+                - locale
+                - consent
+                - consentVersion
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                displayName: { type: string, maxLength: 120 }
+                recognition: { type: string, enum: [anonymous, named] }
+                locale: { type: string, enum: [en, pt, es, fr, de, ja, ko, zh-CN, zh-TW, ar, hi] }
+                consent:
+                  type: boolean
+                  enum:
+                    - true
+                consentVersion: { type: string, maxLength: 80 }
+      responses:
+        '202':
+          description: Generic accepted response; not proof of email delivery.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                additionalProperties: false
+                properties:
+                  status: { type: string, enum: [verification-requested] }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input, disposable_email] }
+        '415':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [json_required] }
+        '429':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [rate_limited] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable, email_unavailable] }
+        '409':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [consent_version_changed] }
+  /api/founding-campaign/interest/verify:
+    post:
+      operationId: verifyFoundingInterest
+      tags:
+        - Founding campaign
+      summary: Verify the single-use email code
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - code
+              additionalProperties: false
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+                code: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: Returns a signed withdrawal token once. Store it securely; never place it in a URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                  - withdrawalToken
+                additionalProperties: false
+                properties:
+                  status: { type: string, enum: [verified] }
+                  withdrawalToken: { type: string, maxLength: 180 }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input, invalid_or_expired_code] }
+        '415':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [json_required] }
+        '429':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [rate_limited] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable] }
+  /api/founding-campaign/interest/withdraw:
+    post:
+      operationId: withdrawFoundingInterest
+      tags:
+        - Founding campaign
+      summary: Withdraw only the interest authorized by the signed token
+      description: Idempotent for a valid token; clears email, display name and locale. No account, payment or refund is involved.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - token
+              additionalProperties: false
+              properties:
+                token: { type: string, maxLength: 180 }
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                additionalProperties: false
+                properties:
+                  status: { type: string, enum: [withdrawn] }
+        '400':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [invalid_input, invalid_or_expired_token] }
+        '415':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [json_required] }
+        '429':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [rate_limited] }
+        '503':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [feature_unavailable] }
+  /api/founding-campaign/support-status:
+    get:
+      operationId: getFoundingSupportStatus
+      tags:
+        - Founding campaign
+      summary: Return a verified, unwithdrawn, unexpired count or unavailable
+      security: []
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    required:
+                      - status
+                    additionalProperties: false
+                    properties:
+                      status: { type: string, enum: [unavailable] }
+                  - type: object
+                    required:
+                      - status
+                      - verifiedCount
+                    additionalProperties: false
+                    properties:
+                      status: { type: string, enum: [available] }
+                      verifiedCount: { type: integer, minimum: 0 }
+        '429':
+          description: Request denied, invalid, or unavailable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                additionalProperties: false
+                properties:
+                  code: { type: string, enum: [rate_limited] }
+        '503':
+          description: Status could not be read; never zero by default.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - status
+                additionalProperties: false
+                properties:
+                  status: { type: string, enum: [unavailable] }
+
   /health:
     get:
       tags: ['System']

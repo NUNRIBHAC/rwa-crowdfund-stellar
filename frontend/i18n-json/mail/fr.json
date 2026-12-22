@@ -8,5 +8,7 @@
   "resetRequested": "Une réinitialisation du mot de passe a été demandée pour le compte {email}. Utilisez ce jeton de réinitialisation à usage unique (valable 1 heure) :",
   "resetIgnore": "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message : le mot de passe actuel reste valide.",
   "resetSignout": "La réinitialisation du mot de passe ferme toutes les sessions existantes ; l'authentification à deux facteurs, lorsqu'elle est activée, s'applique toujours à la prochaine connexion.",
-  "demoLine": "Ceci est un déploiement de démonstration sur le testnet Stellar. Aucun fonds réel n'est en jeu."
+  "demoLine": "Ceci est un déploiement de démonstration sur le testnet Stellar. Aucun fonds réel n'est en jeu.",
+  "foundingVerifySubject": "Liste d’intérêt Blockallisto : vérifiez votre adresse e-mail",
+  "foundingVerifyBody": "Saisissez ce code à usage unique dans les 15 minutes. Cela confirme seulement votre intérêt. Aucun paiement, investissement, droit ou rendement. Si vous ne l’avez pas demandé, ignorez ce message."
 }

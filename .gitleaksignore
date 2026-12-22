@@ -13,3 +13,6 @@ ee3307f74b349e8de402de8b53974e3218168233:docs/soroban-flow.md:generic-api-key:32
 0d2fee6dd512248ff2b54a17920d7100996a09c5:backend/src/soroban.ts:generic-api-key:1127
 # Historical sitemap regression fixture: a public Stellar contract address, not a credential.
 0d848f47615f6587f9c9cca56f5380841758258f:backend/test/sitemap-registry-ids.test.ts:generic-api-key:21
+# PR 301: exact historical occurrences of a public HMAC purpose label. The HMAC key is loaded from runtime configuration.
+00cc866292cdb5930b9bc34b00fd140d8e34fcba:backend/src/founding-interests.ts:generic-api-key:183
+00cc866292cdb5930b9bc34b00fd140d8e34fcba:backend/src/founding-interests.ts:generic-api-key:197
