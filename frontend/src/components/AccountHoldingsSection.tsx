@@ -1,11 +1,14 @@
-// Investor holdings view: the wallet's per-campaign position from the same
-// cap table the operator sees, for campaigns with a SUCCESS contribute or
+// Investor holdings view: the session wallet's per-campaign position from the
+// same cap table the operator sees, for campaigns with a SUCCESS contribute or
 // refund in the journal. INTENDED/on-chain basis and UNKNOWN are surfaced,
 // never coerced to 0. No holder right, dividend or obligation is implied.
+// The read is session-scoped: the server derives the wallet from the signed-in
+// session, so the section is only mounted for a proven wallet session.
 import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
 import { formatAmount, tpl } from '../format';
 import { marketRouteHref } from '../sample-mode';
+import { fetchAccountHoldings } from '../community/api';
 
 type Holding = {
   campaignId: string;
@@ -26,7 +29,7 @@ function decimalUnits(value: string): string {
   return (BigInt(whole) * 10000000n + BigInt(fraction.padEnd(7, '0'))).toString();
 }
 
-export default function AccountHoldingsSection({ actor }: { actor: string }) {
+export default function AccountHoldingsSection({ token }: { token: string }) {
   const { locale, m } = useI18n();
   const a = m.account;
   const [state, setState] = useState<'loading' | 'error' | Data>('loading');
@@ -34,8 +37,7 @@ export default function AccountHoldingsSection({ actor }: { actor: string }) {
   useEffect(() => {
     let live = true;
     setState('loading');
-    fetch(`/api/account/holdings?actor=${encodeURIComponent(actor)}`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+    fetchAccountHoldings(token)
       .then((j) => {
         if (!live) return;
         setState({
@@ -54,7 +56,7 @@ export default function AccountHoldingsSection({ actor }: { actor: string }) {
     return () => {
       live = false;
     };
-  }, [actor]);
+  }, [token]);
 
   const sourceLabel = (s: Holding['positionSource']) =>
     s === 'on-chain' ? a.holdingsSourceOnchain : s === 'journal-intended' ? a.holdingsSourceJournal : a.holdingsSourceUnknown;

@@ -826,6 +826,22 @@ export const fetchAccountActivity = (token: string) =>
     productionEligible: boolean;
   }>('/api/account/activity', { token });
 
+// Own-position view for the signed-in wallet session. The wallet comes from the
+// session on the server, never from a query param: there is no actor argument
+// to pass and no way to read another wallet's positions.
+export type AccountHolding = {
+  campaignId: string;
+  position: string;
+  positionSource: 'on-chain' | 'journal-intended' | 'unknown';
+  basisPoints: number | null;
+  note?: string;
+  registerComplete: boolean;
+  basisMixed: boolean;
+};
+
+export const fetchAccountHoldings = (token: string) =>
+  call<{ holdings: AccountHolding[]; unavailable: string[]; network: string; productionEligible: boolean }>('/api/account/holdings', { token });
+
 export type OperatorEvidence = import('../components/IssuerEvidence').EvidenceDossier & { revision: string };
 export const fetchOperatorEvidence = (campaignId: string) => call<{ evidence: OperatorEvidence }>(`/api/campaigns/${encodeURIComponent(campaignId)}/evidence`);
 export const appendOperatorEvidence = (

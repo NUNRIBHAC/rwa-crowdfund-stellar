@@ -33,7 +33,14 @@ describe('account restored wallet records', () => {
         <Account market={market} />
       </I18nProvider>,
     );
-    await waitFor(() => expect(fetcher).toHaveBeenCalledWith('/api/account/holdings?actor=wallet-session'));
+    // Holdings is session-scoped: the wallet comes from the server-side session,
+    // so the read carries the token and no actor query at all.
+    await waitFor(() =>
+      expect(fetcher).toHaveBeenCalledWith(
+        '/api/account/holdings',
+        expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer synthetic-session' }) }),
+      ),
+    );
     expect(fetcher).toHaveBeenCalledWith(
       '/api/account/activity',
       expect.objectContaining({ headers: expect.objectContaining({ Authorization: 'Bearer synthetic-session' }) }),

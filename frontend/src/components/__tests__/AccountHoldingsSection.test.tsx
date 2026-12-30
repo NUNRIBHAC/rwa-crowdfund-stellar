@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n';
 import AccountHoldingsSection from '../AccountHoldingsSection';
 
-const ACTOR = 'GABCDEFGHIJKLMNOPQRSTUVWXYZ234567ABCDEFGHIJKLMNOPQRSTUVW';
+const TOKEN = 'bls_synthetic-session';
 
 function ok(v: unknown) {
   return new Response(JSON.stringify(v), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -15,7 +15,7 @@ function ok(v: unknown) {
 function renderSection() {
   return render(
     <I18nProvider>
-      <AccountHoldingsSection actor={ACTOR} />
+      <AccountHoldingsSection token={TOKEN} />
     </I18nProvider>,
   );
 }

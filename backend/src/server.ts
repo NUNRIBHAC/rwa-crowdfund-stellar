@@ -44,7 +44,7 @@ import { backfillCampaignContributors } from './contributor-backfill.js';
 import { communityServiceFromEnv, createCommunityRouter } from './community-routes.js';
 import { mailerFromEnv } from './mailer.js';
 import { buildShareRegister, type ShareRegisterPayload } from './share-register.js';
-import { buildCapTable, holdingFromCapTable, CORPORATE_ACTIONS_SEMANTICS } from './corporate-actions.js';
+import { buildCapTable, holdingFromCapTable } from './corporate-actions.js';
 import { archiveCampaignEvents, eventArchiveBackend, archiveIdentity, archiveSnapshotJsonl, verifyArchiveSnapshot } from './event-archive.js';
 import { deploymentManifestBackend } from './deployment-manifest.js';
 
@@ -364,6 +364,7 @@ function readyCommunityRouter() {
             : undefined,
         mailer: mailerFromEnv(),
         accountActivity,
+        accountHoldings,
         reconciliation: reconciliationPayload,
         shareRegister: shareRegisterPayload,
         fundingState: sorobanCampaignFundingState,
@@ -412,7 +413,7 @@ app.get('/api/operator/metrics', requireAdmin, (_req, res) => {
 const COMMUNITY_PATH =
   /^\/api\/(auth|support|issuer-applications|companies|comments|news|notifications|podcast)(\/|$)|^\/api\/campaigns\/[^/]+\/(comments|news|metadata|evidence|podcast|reports|investment-documents|share-register\.(json|csv|pdf)|corporate-actions|messages)(\/|$|\?)|^\/api\/admin\/(comments|tickets|issuer-applications|audit-log|abuse-diagnostics)(\/|$)|^\/api\/operator(\/|$)|^\/api\/investment-documents(\/|$)/;
 app.use((req, res, next) => {
-  if (!COMMUNITY_PATH.test(req.path) && req.path !== '/api/account/activity') return next();
+  if (!COMMUNITY_PATH.test(req.path) && req.path !== '/api/account/activity' && req.path !== '/api/account/holdings') return next();
   readyCommunityRouter().then((router) => {
     if (!router) {
       res.status(503).json({ error: 'community API unavailable', code: 'API_UNAVAILABLE' });
@@ -474,38 +475,34 @@ app.get('/api/account/payouts', async (req, res) => {
 });
 // Own-position view: the wallet's row from the same cap table the operator
 // sees, for campaigns where this wallet has a SUCCESS contribute/refund in the
-// journal. Public read of journal-equivalent fields (like payouts/activity);
-// no signed material. INTENDED/on-chain basis and UNKNOWN are surfaced, never
-// coerced to 0. No holder right, dividend or obligation is implied.
-app.get('/api/account/holdings', async (req, res) => {
-  try {
-    const actor = typeof req.query.actor === 'string' ? req.query.actor : '';
-    if (!actor) return res.status(400).json({ error: 'actor query param required', code: 'invalid_input' });
-    const activity = await accountActivity(actor);
-    const ids = [
-      ...new Set(
-        activity
-          .filter((a: { status: string; action: string }) => a.status === 'SUCCESS' && (a.action === 'contribute' || a.action === 'refund'))
-          .map((a: { campaign: string }) => a.campaign),
-      ),
-    ].slice(0, 20);
-    const holdings = [];
-    const unavailable: string[] = [];
-    for (const id of ids) {
-      try {
-        const payload = await shareRegisterPayload(id);
-        const h = payload ? holdingFromCapTable(buildCapTable(payload), actor) : null;
-        if (h) holdings.push(h);
-      } catch {
-        unavailable.push(id);
-      }
+// journal. Journal-equivalent fields only; no signed material. INTENDED/on-chain
+// basis and UNKNOWN are surfaced, never coerced to 0. No holder right, dividend
+// or obligation is implied. Reached ONLY through the session-scoped private
+// route in the community router (the wallet comes from the authenticated
+// session, never from a query param), so one caller can never read another
+// wallet's positions.
+const accountHoldings = async (actor: string): Promise<{ holdings: unknown[]; unavailable: string[] }> => {
+  const activity = await accountActivity(actor);
+  const ids = [
+    ...new Set(
+      activity
+        .filter((a: { status: string; action: string }) => a.status === 'SUCCESS' && (a.action === 'contribute' || a.action === 'refund'))
+        .map((a: { campaign: string }) => a.campaign),
+    ),
+  ].slice(0, 20);
+  const holdings = [];
+  const unavailable: string[] = [];
+  for (const id of ids) {
+    try {
+      const payload = await shareRegisterPayload(id);
+      const h = payload ? holdingFromCapTable(buildCapTable(payload), actor) : null;
+      if (h) holdings.push(h);
+    } catch {
+      unavailable.push(id);
     }
-    res.json({ holdings, unavailable, semantics: CORPORATE_ACTIONS_SEMANTICS, network: NETWORK, productionEligible: false });
-  } catch (err) {
-    console.error('API request failed:', err);
-    res.status(400).json(publicFailure(err));
   }
-});
+  return { holdings, unavailable };
+};
 
 // Read-only operator aid: journal-recorded SUCCESS contributions vs the
 // on-chain cumulative counter per campaign. See RECONCILIATION_SEMANTICS;
