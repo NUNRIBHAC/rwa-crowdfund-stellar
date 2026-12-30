@@ -17,7 +17,9 @@ test('portal locks patched dependencies without hiding advisories', () => {
 });
 test('CI explicitly audits and builds the independently locked public/private portal', () => {
   const workflow = readFileSync(new URL('../.github/workflows/ci.yml', root), 'utf8');
-  assert.match(workflow, /npm audit --prefix portal --audit-level=high/);
+  // The portal audit keeps the high level: it runs through the gate, which
+  // fails on any advisory not named in the reviewed exception list.
+  assert.match(workflow, /node scripts\/audit-gate\.mjs --prefix portal --level high --allowlist security\/audit-exceptions\.portal\.json/);
   assert.match(workflow, /npm ci --prefix portal --ignore-scripts/);
   assert.match(workflow, /node --test portal\/scripts\/dependency-policy.test.mjs/);
   assert.match(workflow, /node portal\/scripts\/check-build-isolation.mjs/);
@@ -51,4 +53,15 @@ test('patched parser and adapters preserve portal search text and links', async 
   assert.equal($('main h2').text(), 'Funding & reporting');
   assert.equal($('main h2').attr('id'), 'anchor');
   assert.equal($('main a').attr('href'), '/docs/guide');
+});
+
+test('portal audit exceptions are dated, limited to build tooling and expiring', () => {
+  const exceptions = JSON.parse(readFileSync(new URL('../security/audit-exceptions.portal.json', root), 'utf8'));
+  assert.ok(Date.parse(exceptions.review_by) > Date.now(), 'the exception list must carry a future review_by');
+  assert.match(exceptions.reason, /build/i);
+  const buildOnly = new Set(['domutils', 'html-minifier-terser']);
+  for (const [id, entry] of Object.entries(exceptions.advisories)) {
+    assert.match(id, /^GHSA-[a-z0-9-]+$/);
+    assert.ok(buildOnly.has(entry.package), entry.package);
+  }
 });
