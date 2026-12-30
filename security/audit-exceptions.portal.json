@@ -1,0 +1,65 @@
+{
+  "scope": "portal (docs site build tooling only)",
+  "approved_by": "Nuno Ribeiro",
+  "approved_on": "2026-12-30",
+  "review_by": "2027-03-31",
+  "reason": "These advisories are all in the Docusaurus build toolchain (cheerio -> css-select -> domutils, and html-minifier-terser). None of them ship to a reader: the portal build emits static HTML/CSS/JS, and these packages run only while the site is generated, on repository content the maintainers control. No patched release exists: html-minifier-terser 8.0.0 is both the latest published version and inside the vulnerable range, and the domutils/css-select/css-what/htmlparser2 fixes exist only in majors Docusaurus's cheerio cannot take (forcing them with npm overrides produced 9 high and 17 critical, i.e. worse). Docusaurus is already on the latest release (3.10.2) and its whole 3.8.0-3.10.2 range is flagged. Remove an entry as soon as a Docusaurus or @easyops-cn/docusaurus-search-local release clears it; the gate fails on any advisory that is not listed here, and fails outright once review_by has passed.",
+  "advisories": {
+    "GHSA-42h4-gpjh-8xhf": {
+      "package": "domutils",
+      "severity": "high"
+    },
+    "GHSA-5pwf-qwq7-cwxj": {
+      "package": "domutils",
+      "severity": "high"
+    },
+    "GHSA-64vc-xmc6-68xc": {
+      "package": "html-minifier-terser",
+      "severity": "high"
+    },
+    "GHSA-67qx-9g9r-35qr": {
+      "package": "domutils",
+      "severity": "high"
+    },
+    "GHSA-8hjf-fpv2-qp3w": {
+      "package": "html-minifier-terser",
+      "severity": "high"
+    },
+    "GHSA-8qm5-hj8f-2jcg": {
+      "package": "html-minifier-terser",
+      "severity": "high"
+    },
+    "GHSA-f3vc-4w2g-4762": {
+      "package": "domutils",
+      "severity": "high"
+    },
+    "GHSA-fqqw-8w82-9whr": {
+      "package": "html-minifier-terser",
+      "severity": "high"
+    },
+    "GHSA-pvqx-4ghw-x6gp": {
+      "package": "domutils",
+      "severity": "high"
+    },
+    "GHSA-qx47-vpjg-465w": {
+      "package": "domutils",
+      "severity": "high"
+    },
+    "GHSA-rhj3-8v7v-9x9v": {
+      "package": "html-minifier-terser",
+      "severity": "high"
+    },
+    "GHSA-w94h-pxwq-2r67": {
+      "package": "html-minifier-terser",
+      "severity": "high"
+    },
+    "GHSA-xj2w-hgmw-33h3": {
+      "package": "html-minifier-terser",
+      "severity": "high"
+    },
+    "GHSA-xwg2-h89f-j6f4": {
+      "package": "html-minifier-terser",
+      "severity": "high"
+    }
+  }
+}
