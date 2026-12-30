@@ -252,7 +252,9 @@ export default function Account({ market }: { market: Market }) {
       {account?.authMethod === 'wallet' && token && <AccountAutomaticRefunds key={`auto:${account.publicKey}`} wallet={account.publicKey} token={token} />}
       {readActor && <AccountPayoutsSection key={`payouts:${readActor}`} actor={readActor} />}
 
-      <div id="investor-holdings">{readActor && <AccountHoldingsSection key={`holdings:${readActor}`} actor={readActor} />}</div>
+      <div id="investor-holdings">
+        {account?.authMethod === 'wallet' && token && <AccountHoldingsSection key={`holdings:${account.publicKey}`} token={token} />}
+      </div>
 
       <div id="investor-documents">
         {hasPositions && rows.length > 0 && (

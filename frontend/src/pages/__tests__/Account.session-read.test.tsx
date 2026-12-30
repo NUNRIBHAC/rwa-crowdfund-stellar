@@ -61,6 +61,9 @@ beforeEach(() => {
   vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
     const url = String(input);
     fetchCalls.push(url);
+    // Session-scoped document list (campaign subresource): answered before the
+    // campaign-catalog branch, which would otherwise hand it a campaigns body.
+    if (url.includes('/investment-documents')) return json({ documents: [] });
     if (url.startsWith('/api/campaigns')) {
       if (campaignsShouldFail) return Promise.reject(new Error('boom'));
       const actor = new URL(url, 'https://test').searchParams.get('actor') ?? '';
@@ -264,6 +267,9 @@ test('R8 legacy unbound intent is not attributed to a wallet', async () => {
 });
 
 test('R13 a withdrawn campaign remains a recorded contribution, never current escrow', async () => {
+  // Holdings is a session-scoped read (the server takes the wallet from the
+  // session), so this investor view needs a wallet session, not just a wallet.
+  mockToken = 'synthetic-session';
   mockAccount = walletAccount(W1);
   campaignsByActor[W1] = [{ ...C1, withdrawn: true, raised: '1000000000', config: { ...C1.config, goal: '1000000000' } }];
   show(market(''));

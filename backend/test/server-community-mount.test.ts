@@ -159,3 +159,34 @@ test('private activity reaches auth before accepting any actor query through the
     assert.equal('activity' in (await res.json()), false);
   }
 });
+
+test('private holdings reaches auth before accepting any actor query through the actual server', async () => {
+  for (const suffix of ['', '?actor=' + Keypair.random().publicKey()]) {
+    const res = await fetch(base + '/api/account/holdings' + suffix);
+    assert.equal(res.status, 401);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.equal('holdings' in (await res.json()), false);
+  }
+});
+
+test('a signed-in wallet session cannot read another wallet through the holdings query', async () => {
+  const kp = Keypair.random();
+  const challengeRes = await fetch(`${base}/api/auth/challenge`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ publicKey: kp.publicKey() }),
+  });
+  assert.equal(challengeRes.status, 200);
+  const { message } = (await challengeRes.json()) as { message: string };
+  const signature = Buffer.from(kp.signMessage(message)).toString('base64');
+  const verifyRes = await fetch(`${base}/api/auth/verify`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ publicKey: kp.publicKey(), signature }),
+  });
+  assert.equal(verifyRes.status, 200);
+  const { token } = (await verifyRes.json()) as { token: string };
+  const res = await fetch(`${base}/api/account/holdings?actor=${Keypair.random().publicKey()}`, { headers: { authorization: `Bearer ${token}` } });
+  assert.equal(res.status, 400);
+  assert.deepEqual(await res.json(), { code: 'invalid_input' });
+});

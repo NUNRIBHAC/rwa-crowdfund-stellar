@@ -34,7 +34,7 @@ import { metadataFor } from './campaign-metadata.js';
 import type { Account } from './community-store.js';
 import { shareRegisterCsv, type ShareRegisterPayload } from './share-register.js';
 import { buildShareRegisterPdf } from './share-register-pdf.js';
-import { buildCapTable, buildDistributionPreview } from './corporate-actions.js';
+import { buildCapTable, buildDistributionPreview, CORPORATE_ACTIONS_SEMANTICS } from './corporate-actions.js';
 import { turnstileConfigFromEnv, verifyTurnstileToken } from './turnstile.js';
 import { ipReputationFromEnv, type IpReputation } from './ip-reputation.js';
 import {
@@ -129,6 +129,12 @@ export type CommunityRouterDeps = {
   shareRegister?: (campaignId: string) => Promise<ShareRegisterPayload | null>;
   // Private journal read, scoped only by the authenticated wallet session.
   accountActivity?: (wallet: string) => Promise<unknown[]>;
+  // Own-position read (cap-table rows from the same register the operator
+  // sees), scoped only by the authenticated wallet session. The second field
+  // names campaigns whose register could not be read, so a failed read is
+  // surfaced instead of being coerced to zero. Optional so route tests without
+  // chain access stay hermetic; absent means 503, never a guess.
+  accountHoldings?: (wallet: string) => Promise<{ holdings: unknown[]; unavailable: string[] }>;
   // Outbound email for account verification (mailer.ts). Absent means the
   // email registration routes answer 503 - fail closed, never pretend-sent.
   mailer?: Mailer | null;
@@ -206,6 +212,29 @@ export function createCommunityRouter(deps: CommunityRouterDeps): express.Router
       try {
         const activity = await deps.accountActivity(account.publicKey);
         res.json({ activity, network: NETWORK, productionEligible: false });
+      } catch {
+        res.status(503).json({ code: 'API_UNAVAILABLE' });
+      }
+    } catch (err) {
+      sendError(res, err);
+    }
+  });
+
+  // Own-position view: the session wallet's rows from the same cap table the
+  // operator sees. Private for the same reason as activity - a query wallet is
+  // never trusted, only the authenticated session's own key is read.
+  router.get('/api/account/holdings', async (req, res) => {
+    res.set('Cache-Control', 'no-store').set('X-Content-Type-Options', 'nosniff');
+    try {
+      const account = await authenticate(store, req.header('authorization'));
+      if (Object.keys(req.query).length) return res.status(400).json({ code: 'invalid_input' });
+      // Email/social identities have no proved payment-wallet ownership link.
+      // Never substitute a connected/query wallet or their internal identity.
+      if (account.authMethod) return res.status(403).json({ code: 'forbidden' });
+      if (!deps.accountHoldings) return res.status(503).json({ code: 'API_UNAVAILABLE' });
+      try {
+        const { holdings, unavailable } = await deps.accountHoldings(account.publicKey);
+        res.json({ holdings, unavailable, semantics: CORPORATE_ACTIONS_SEMANTICS, network: NETWORK, productionEligible: false });
       } catch {
         res.status(503).json({ code: 'API_UNAVAILABLE' });
       }
